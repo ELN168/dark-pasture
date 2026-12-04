@@ -1,0 +1,378 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace DarkPasture
+{
+    /// <summary>
+    /// Handles Ranger combat actions: auto-aimed normal shots, Multishot fan, dodge roll, and potions.
+    /// Pre-warms and uses the Arrow object pool with zero runtime Instantiate/Destroy in combat.
+    /// </summary>
+    public class PlayerCombat : MonoBehaviour
+    {
+        [Header("Dependencies")]
+        [SerializeField] private PlayerController playerController;
+        [SerializeField] private PlayerHealth playerHealth;
+        [SerializeField] private MultishotSystem multishotSystem;
+        [SerializeField] private PoolManager poolManager;
+
+        [Header("Normal Attack")]
+        [SerializeField] private float normalAttackCooldown = BalanceConfig.NormalAttackCooldown;
+        [SerializeField] private float normalAttackRange = BalanceConfig.NormalAttackRange;
+        [SerializeField] private float normalArrowDamage = BalanceConfig.NormalArrowDamage;
+        [SerializeField] private float normalArrowSpeed = BalanceConfig.NormalArrowSpeed;
+        [SerializeField] private int normalArrowPierce = BalanceConfig.NormalArrowPierce;
+        [SerializeField] private float normalArrowLifetime = BalanceConfig.NormalArrowLifetime;
+        [SerializeField] private float normalArrowKnockback = BalanceConfig.NormalArrowKnockbackForce;
+
+        [Header("Dodge Roll")]
+        [SerializeField] private float dodgeSpeedMultiplier = BalanceConfig.DodgeSpeedMultiplier;
+        [SerializeField] private float dodgeDuration = BalanceConfig.DodgeDuration;
+        [SerializeField] private float dodgeInvulnDuration = BalanceConfig.DodgeInvulnDuration;
+        [SerializeField] private float dodgeCooldown = BalanceConfig.DodgeCooldown;
+
+        [Header("Potion")]
+        [SerializeField] private int maxPotionCharges = BalanceConfig.PotionMaxCharges;
+        [SerializeField] private float potionHealAmount = BalanceConfig.PotionHealAmount;
+        [SerializeField] private float potionCooldown = BalanceConfig.PotionCooldown;
+
+        private float normalCooldownRemaining;
+        private float dodgeCooldownRemaining;
+        private float potionCooldownRemaining;
+        private int currentPotionCharges;
+        private bool touchAttackHeld;
+        private Material arrowSharedMaterial;
+
+        public int PotionCharges => currentPotionCharges;
+        public int MaxPotionCharges => maxPotionCharges;
+        public float MultishotCooldownNormalized => multishotSystem != null ? multishotSystem.CooldownNormalized : 0f;
+        public float DodgeCooldownNormalized => Mathf.Clamp01(dodgeCooldownRemaining / Mathf.Max(0.05f, dodgeCooldown));
+        public float PotionCooldownNormalized => Mathf.Clamp01(potionCooldownRemaining / Mathf.Max(0.05f, potionCooldown));
+
+        private void Awake()
+        {
+            if (playerController == null) playerController = GetComponent<PlayerController>();
+            if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
+            if (multishotSystem == null) multishotSystem = GetComponent<MultishotSystem>();
+            if (poolManager == null) poolManager = FindFirstObjectByType<PoolManager>();
+
+            currentPotionCharges = maxPotionCharges;
+        }
+
+        private void Start()
+        {
+            if (poolManager == null && GameManager.Instance != null)
+            {
+                poolManager = GameManager.Instance.PoolManager;
+            }
+
+            if (poolManager != null && !poolManager.HasPool<Arrow>())
+            {
+                poolManager.RegisterPool(
+                    CreateArrowInstance,
+                    BalanceConfig.ArrowPoolInitialSize,
+                    BalanceConfig.ArrowPoolMaxSize);
+            }
+        }
+
+        private void Update()
+        {
+            if (playerHealth != null && playerHealth.IsDead)
+            {
+                return;
+            }
+
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
+            {
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            if (normalCooldownRemaining > 0f) normalCooldownRemaining = Mathf.Max(0f, normalCooldownRemaining - dt);
+            if (dodgeCooldownRemaining > 0f) dodgeCooldownRemaining = Mathf.Max(0f, dodgeCooldownRemaining - dt);
+            if (potionCooldownRemaining > 0f) potionCooldownRemaining = Mathf.Max(0f, potionCooldownRemaining - dt);
+
+            HandleDesktopTestInput();
+
+            bool desktopFireHeld = Input.GetKey(KeyCode.J)
+                || (Input.GetMouseButton(0) && !IsPointerOverUi());
+
+            if (touchAttackHeld || desktopFireHeld)
+            {
+                bool useMouseAim = desktopFireHeld && Input.GetMouseButton(0) && !touchAttackHeld;
+                TryFireNormalArrow(useMouseAim);
+            }
+        }
+
+        /// <summary>
+        /// Called by TouchControls when the player holds or releases the Attack button.
+        /// </summary>
+        public void SetAttackHeld(bool isHeld)
+        {
+            touchAttackHeld = isHeld;
+        }
+
+        /// <summary>
+        /// Triggers a Multishot fan cast toward the best available aim direction.
+        /// </summary>
+        public bool TriggerMultishot(bool preferMouseAim = false)
+        {
+            if (!CanAct() || multishotSystem == null || poolManager == null)
+            {
+                return false;
+            }
+
+            Vector3 aimDir = ResolveAimDirection(preferMouseAim);
+            if (!multishotSystem.TryFire(transform.position, aimDir, normalArrowDamage, poolManager))
+            {
+                return false;
+            }
+
+            if (playerController != null)
+            {
+                playerController.SetAimOverride(aimDir, 0.18f);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Triggers a dodge roll burst with invulnerability frames.
+        /// </summary>
+        public bool TriggerDodge()
+        {
+            if (!CanAct() || dodgeCooldownRemaining > 0f || playerController == null)
+            {
+                return false;
+            }
+
+            Vector3 dodgeDir = playerController.GetMoveOrFacingDirection();
+            float burstSpeed = BalanceConfig.PlayerMoveSpeed * dodgeSpeedMultiplier;
+            playerController.StartDodge(dodgeDir, burstSpeed, dodgeDuration);
+
+            if (playerHealth != null)
+            {
+                playerHealth.GrantInvulnerability(dodgeInvulnDuration);
+            }
+
+            dodgeCooldownRemaining = dodgeCooldown;
+            return true;
+        }
+
+        /// <summary>
+        /// Consumes one potion charge to heal the Ranger if missing HP and off cooldown.
+        /// </summary>
+        public bool TriggerPotion()
+        {
+            if (!CanAct() || potionCooldownRemaining > 0f || currentPotionCharges <= 0 || playerHealth == null)
+            {
+                return false;
+            }
+
+            if (!playerHealth.Heal(potionHealAmount))
+            {
+                return false;
+            }
+
+            currentPotionCharges--;
+            potionCooldownRemaining = potionCooldown;
+            return true;
+        }
+
+        private void HandleDesktopTestInput()
+        {
+            if (Input.GetKeyDown(KeyCode.Space))
+            {
+                TriggerMultishot(true);
+            }
+
+            if (Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
+            {
+                TriggerDodge();
+            }
+
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E))
+            {
+                TriggerPotion();
+            }
+        }
+
+        private void TryFireNormalArrow(bool preferMouseAim)
+        {
+            if (normalCooldownRemaining > 0f || poolManager == null)
+            {
+                return;
+            }
+
+            Vector3 aimDir = ResolveAimDirection(preferMouseAim);
+            Vector3 spawnPos = transform.position + aimDir * BalanceConfig.ArrowSpawnForwardOffset;
+            spawnPos.y = BalanceConfig.ArrowSpawnHeight;
+
+            Arrow arrow = poolManager.Get<Arrow>(spawnPos, Quaternion.LookRotation(aimDir, Vector3.up));
+            if (arrow == null)
+            {
+                return;
+            }
+
+            arrow.Launch(
+                spawnPos,
+                aimDir,
+                normalArrowSpeed,
+                normalArrowDamage,
+                normalArrowPierce,
+                normalArrowKnockback,
+                normalArrowLifetime,
+                poolManager);
+
+            if (playerController != null)
+            {
+                playerController.SetAimOverride(aimDir, 0.16f);
+            }
+
+            normalCooldownRemaining = Mathf.Max(0.05f, normalAttackCooldown);
+        }
+
+        private Vector3 ResolveAimDirection(bool preferMouseAim)
+        {
+            if (preferMouseAim && TryGetMouseWorldDirection(out Vector3 mouseDir))
+            {
+                return mouseDir;
+            }
+
+            MonsterBase nearest = FindNearestMonsterInRange(normalAttackRange);
+            if (nearest != null)
+            {
+                Vector3 toTarget = nearest.transform.position - transform.position;
+                toTarget.y = 0f;
+                if (toTarget.sqrMagnitude > 0.0001f)
+                {
+                    return toTarget.normalized;
+                }
+            }
+
+            if (playerController != null)
+            {
+                Vector3 facing = playerController.FacingDirection;
+                facing.y = 0f;
+                if (facing.sqrMagnitude > 0.0001f)
+                {
+                    return facing.normalized;
+                }
+            }
+
+            return Vector3.forward;
+        }
+
+        private MonsterBase FindNearestMonsterInRange(float maxRange)
+        {
+            List<MonsterBase> active = MonsterBase.ActiveMonsters;
+            float bestSqr = maxRange * maxRange;
+            MonsterBase best = null;
+            Vector3 selfPos = transform.position;
+
+            for (int i = 0; i < active.Count; i++)
+            {
+                MonsterBase candidate = active[i];
+                if (candidate == null || candidate.IsDead || !candidate.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Vector3 delta = candidate.transform.position - selfPos;
+                delta.y = 0f;
+                float sqr = delta.sqrMagnitude;
+                if (sqr < bestSqr)
+                {
+                    bestSqr = sqr;
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        private bool TryGetMouseWorldDirection(out Vector3 direction)
+        {
+            direction = Vector3.forward;
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return false;
+            }
+
+            Ray ray = cam.ScreenPointToRay(Input.mousePosition);
+            Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+            if (!groundPlane.Raycast(ray, out float enter))
+            {
+                return false;
+            }
+
+            Vector3 hitPoint = ray.GetPoint(enter);
+            Vector3 delta = hitPoint - transform.position;
+            delta.y = 0f;
+            if (delta.sqrMagnitude < 0.01f)
+            {
+                return false;
+            }
+
+            direction = delta.normalized;
+            return true;
+        }
+
+        private bool CanAct()
+        {
+            if (playerHealth != null && playerHealth.IsDead)
+            {
+                return false;
+            }
+
+            return GameManager.Instance == null || GameManager.Instance.CurrentState == GameManager.GameState.Playing;
+        }
+
+        private static bool IsPointerOverUi()
+        {
+            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        }
+
+        private Arrow CreateArrowInstance()
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = "ArrowProjectile";
+            go.transform.localScale = new Vector3(0.14f, 0.14f, 0.85f);
+
+            Collider primitiveCollider = go.GetComponent<Collider>();
+            if (primitiveCollider != null)
+            {
+                Destroy(primitiveCollider);
+            }
+
+            Renderer renderer = go.GetComponent<Renderer>();
+            if (renderer != null)
+            {
+                if (arrowSharedMaterial == null)
+                {
+                    Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                        ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                        ?? Shader.Find("Standard");
+                    if (shader != null)
+                    {
+                        arrowSharedMaterial = new Material(shader);
+                        Color arrowColor = new Color(1f, 0.88f, 0.25f, 1f);
+                        arrowSharedMaterial.color = arrowColor;
+                        if (arrowSharedMaterial.HasProperty("_BaseColor"))
+                        {
+                            arrowSharedMaterial.SetColor("_BaseColor", arrowColor);
+                        }
+                    }
+                }
+
+                if (arrowSharedMaterial != null)
+                {
+                    renderer.sharedMaterial = arrowSharedMaterial;
+                }
+            }
+
+            return go.AddComponent<Arrow>();
+        }
+    }
+}

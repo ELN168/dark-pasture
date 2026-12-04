@@ -1,0 +1,52 @@
+# Required GitHub Repository Secrets before this workflow can run:
+#   - UNITY_LICENSE  (contents of your Unity .ulf license file)
+#     OR for Unity license activation:
+#   - UNITY_EMAIL    (Unity account email)
+#   - UNITY_PASSWORD (Unity account password)
+# Set these under: GitHub Repo -> Settings -> Secrets and variables -> Actions.
+
+name: Build WebGL (Dark Pasture)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-webgl:
+    name: Build Unity 6 WebGL
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-WebGL-${{ hashFiles('Assets/**', 'Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-WebGL-
+            Library-
+
+      - name: Build WebGL with GameCI
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          unityVersion: 6000.0.23f1
+          targetPlatform: WebGL
+          allowDirtyBuild: false
+          dockerShmSize: 2g
+
+      - name: Upload WebGL build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dark-pasture-webgl
+          path: build/WebGL
