@@ -42,6 +42,9 @@ jobs:
         with:
           unityVersion: 6000.0.23f1
           targetPlatform: WebGL
+          # Custom build method: generates Main.unity from code first
+          # (BootstrapGrayBox), then builds the WebGL player to build/WebGL.
+          buildMethod: DarkPasture.Editor.BuildScript.BuildWebGL
           allowDirtyBuild: false
           dockerShmSize: 2g
 
