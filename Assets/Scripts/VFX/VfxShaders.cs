@@ -56,15 +56,25 @@ namespace DarkPasture
                 return sharedTrailMaterial;
             }
 
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/URP_Particles_Additive")
+                ?? Resources.Load<Material>("RuntimeMaterials/URP_Particles_Unlit");
+            if (keeper != null)
+            {
+                var mat = new Material(keeper) { name = "VFX_ArrowTrailMat" };
+                ConfigureAlphaBlended(mat, additive: true);
+                sharedTrailMaterial = mat;
+                return sharedTrailMaterial;
+            }
+
             Shader shader = FindParticleOrUnlitShader();
             if (shader == null)
             {
                 return null;
             }
 
-            var mat = new Material(shader) { name = "VFX_ArrowTrailMat" };
-            ConfigureAlphaBlended(mat, additive: true);
-            sharedTrailMaterial = mat;
+            var fallbackMat = new Material(shader) { name = "VFX_ArrowTrailMat" };
+            ConfigureAlphaBlended(fallbackMat, additive: true);
+            sharedTrailMaterial = fallbackMat;
             return sharedTrailMaterial;
         }
 
@@ -75,14 +85,24 @@ namespace DarkPasture
                 return sharedParticleMaterial;
             }
 
-            Shader shader = FindParticleOrUnlitShader();
-            if (shader == null)
+            Texture2D softTex = GetSoftCircleTexture();
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/URP_Particles_Unlit");
+            Material mat;
+            if (keeper != null)
             {
-                return null;
+                mat = new Material(keeper) { name = "VFX_ParticleBurstMat" };
+            }
+            else
+            {
+                Shader shader = FindParticleOrUnlitShader();
+                if (shader == null)
+                {
+                    return null;
+                }
+
+                mat = new Material(shader) { name = "VFX_ParticleBurstMat" };
             }
 
-            var mat = new Material(shader) { name = "VFX_ParticleBurstMat" };
-            Texture2D softTex = GetSoftCircleTexture();
             if (mat.HasProperty("_BaseMap"))
             {
                 mat.SetTexture("_BaseMap", softTex);
@@ -96,6 +116,64 @@ namespace DarkPasture
             ConfigureAlphaBlended(mat, additive: false);
             sharedParticleMaterial = mat;
             return sharedParticleMaterial;
+        }
+
+        public static Material CreateTransparentUnlitMaterial(string matName, bool additive)
+        {
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/URP_Unlit_Transparent");
+            Material mat;
+            if (keeper != null)
+            {
+                mat = new Material(keeper) { name = matName };
+            }
+            else
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
+                    ?? Shader.Find("Sprites/Default")
+                    ?? Shader.Find("Unlit/Color")
+                    ?? Shader.Find("Standard");
+                if (shader == null)
+                {
+                    return null;
+                }
+
+                mat = new Material(shader) { name = matName };
+            }
+
+            ConfigureAlphaBlended(mat, additive);
+            return mat;
+        }
+
+        public static Material CreateLitMaterial(string matName, bool enableEmission)
+        {
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/URP_Lit");
+            Material mat;
+            if (keeper != null)
+            {
+                mat = new Material(keeper) { name = matName };
+            }
+            else
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                    ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                    ?? Shader.Find("Standard");
+                if (shader == null)
+                {
+                    return null;
+                }
+
+                mat = new Material(shader) { name = matName };
+            }
+
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            if (enableEmission && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", Color.black);
+            }
+
+            return mat;
         }
 
         private static Shader FindParticleOrUnlitShader()
@@ -125,6 +203,8 @@ namespace DarkPasture
                 mat.SetFloat("_Surface", 1f); // Transparent in URP
             }
 
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+
             if (mat.HasProperty("_Blend"))
             {
                 mat.SetFloat("_Blend", additive ? 2f : 0f);
@@ -138,6 +218,16 @@ namespace DarkPasture
             if (mat.HasProperty("_DstBlend"))
             {
                 mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            }
+
+            if (mat.HasProperty("_SrcBlendAlpha"))
+            {
+                mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            }
+
+            if (mat.HasProperty("_DstBlendAlpha"))
+            {
+                mat.SetFloat("_DstBlendAlpha", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
             }
 
             if (mat.HasProperty("_ZWrite"))

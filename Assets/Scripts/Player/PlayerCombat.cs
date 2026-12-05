@@ -51,6 +51,7 @@ namespace DarkPasture
         private float potionCooldownRemaining;
         private int currentPotionCharges;
         private bool touchAttackHeld;
+        private bool wasPlayingLastFrame;
         private Material arrowSharedMaterial;
 
         public int PotionCharges => currentPotionCharges;
@@ -95,15 +96,22 @@ namespace DarkPasture
 
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
             {
+                wasPlayingLastFrame = false;
                 return;
             }
+
+            bool justEnteredPlaying = !wasPlayingLastFrame;
+            wasPlayingLastFrame = true;
 
             float dt = Time.deltaTime;
             if (normalCooldownRemaining > 0f) normalCooldownRemaining = Mathf.Max(0f, normalCooldownRemaining - dt);
             if (dodgeCooldownRemaining > 0f) dodgeCooldownRemaining = Mathf.Max(0f, dodgeCooldownRemaining - dt);
             if (potionCooldownRemaining > 0f) potionCooldownRemaining = Mathf.Max(0f, potionCooldownRemaining - dt);
 
-            HandleDesktopTestInput();
+            if (!justEnteredPlaying)
+            {
+                HandleDesktopTestInput();
+            }
 
             bool desktopFireHeld = Input.GetKey(KeyCode.J)
                 || (Input.GetMouseButton(0) && !IsPointerOverUi());
@@ -221,7 +229,7 @@ namespace DarkPasture
 
         private void HandleDesktopTestInput()
         {
-            if (Input.GetKeyDown(KeyCode.Space))
+            if (Input.GetKeyDown(KeyCode.Space) || (Input.GetMouseButtonDown(1) && !IsPointerOverUi()))
             {
                 TriggerMultishot(true);
             }
@@ -284,6 +292,17 @@ namespace DarkPasture
         {
             if (preferMouseAim && TryGetMouseWorldDirection(out Vector3 mouseDir))
             {
+                MonsterBase assisted = FindBestMonsterInCone(mouseDir, normalAttackRange + 4f, BalanceConfig.MouseAimAssistHalfAngle);
+                if (assisted != null)
+                {
+                    Vector3 toAssisted = assisted.transform.position - transform.position;
+                    toAssisted.y = 0f;
+                    if (toAssisted.sqrMagnitude > 0.0001f)
+                    {
+                        return toAssisted.normalized;
+                    }
+                }
+
                 return mouseDir;
             }
 
@@ -309,6 +328,56 @@ namespace DarkPasture
             }
 
             return Vector3.forward;
+        }
+
+        private MonsterBase FindBestMonsterInCone(Vector3 aimDir, float maxRange, float halfAngleDeg)
+        {
+            List<MonsterBase> active = MonsterBase.ActiveMonsters;
+            if (active.Count == 0)
+            {
+                return null;
+            }
+
+            float minDot = Mathf.Cos(halfAngleDeg * Mathf.Deg2Rad);
+            float maxRangeSqr = maxRange * maxRange;
+            Vector3 selfPos = transform.position;
+            MonsterBase best = null;
+            float bestScore = float.MaxValue;
+
+            for (int i = 0; i < active.Count; i++)
+            {
+                MonsterBase candidate = active[i];
+                if (candidate == null || candidate.IsDead || !candidate.gameObject.activeInHierarchy)
+                {
+                    continue;
+                }
+
+                Vector3 delta = candidate.transform.position - selfPos;
+                delta.y = 0f;
+                float sqr = delta.sqrMagnitude;
+                if (sqr < 0.0001f || sqr > maxRangeSqr)
+                {
+                    continue;
+                }
+
+                float dist = Mathf.Sqrt(sqr);
+                float dot = Vector3.Dot(aimDir, delta / dist);
+                if (dot < minDot)
+                {
+                    continue;
+                }
+
+                // Prefer monsters tightly aligned with cursor ray, breaking ties by proximity
+                float angularPenalty = (1f - dot) * 40f;
+                float score = angularPenalty + dist * 0.25f;
+                if (score < bestScore)
+                {
+                    bestScore = score;
+                    best = candidate;
+                }
+            }
+
+            return best;
         }
 
         private MonsterBase FindNearestMonsterInRange(float maxRange)
@@ -349,7 +418,9 @@ namespace DarkPasture
             }
 
             Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-            Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+            // Intersect near monster torso height (0.50m) instead of player capsule center (1.05m)
+            // to eliminate the isometric 45-degree NE aim offset when hovering low monsters.
+            Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, 0.50f, 0f));
             if (!groundPlane.Raycast(ray, out float enter))
             {
                 return false;

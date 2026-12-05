@@ -103,7 +103,15 @@ namespace DarkPasture
                     knockbackForce,
                     arrowLifetime,
                     pool,
-                    critChanceOverride);
+                    critChanceOverride,
+                    isMultishot: true);
+            }
+
+            if (VfxManager.Instance != null)
+            {
+                Vector3 muzzlePos = origin + flatAim * BalanceConfig.ArrowSpawnForwardOffset;
+                muzzlePos.y = BalanceConfig.ArrowSpawnHeight;
+                VfxManager.Instance.EmitMultishotBurst(muzzlePos, flatAim);
             }
 
             cooldownRemaining = CooldownDuration;

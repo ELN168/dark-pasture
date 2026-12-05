@@ -112,18 +112,9 @@ namespace DarkPasture
             ringRenderer = ringGo.GetComponent<Renderer>();
             if (ringRenderer != null)
             {
-                Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
-                    ?? Shader.Find("Sprites/Default")
-                    ?? Shader.Find("Unlit/Color")
-                    ?? Shader.Find("Standard");
-                if (shader != null)
+                Material mat = VfxShaders.CreateTransparentUnlitMaterial("LevelUpRingMat", additive: true);
+                if (mat != null)
                 {
-                    Material mat = new Material(shader);
-                    if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
-                    if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                    if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
-                    if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
-                    mat.renderQueue = 3000;
                     ringRenderer.sharedMaterial = mat;
                 }
             }

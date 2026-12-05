@@ -5,6 +5,8 @@ namespace DarkPasture
     /// </summary>
     public class MonsterBrute : MonsterBase
     {
+        public override float HitRadius => 1.05f;
+
         protected override void ApplyVariantDefaults()
         {
             maxHp = BalanceConfig.BruteMaxHp;

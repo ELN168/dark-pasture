@@ -22,6 +22,8 @@ namespace DarkPasture
 
         private Material coreMaterial;
         private Material beamMaterial;
+        private int normalKillsThisRun;
+        private int totalDropsSpawned;
 
         public ItemRarity BestRarityFound { get; private set; } = ItemRarity.Common;
         public int TotalItemsCollected { get; private set; }
@@ -139,14 +141,19 @@ namespace DarkPasture
                 }
             }
 
+            normalKillsThisRun++;
             float dropChance = GetNormalDropChance(monster);
-            if (UnityEngine.Random.value > dropChance)
+            bool guaranteedFirstDrop = totalDropsSpawned == 0
+                && normalKillsThisRun >= BalanceConfig.GuaranteedFirstLootKillCount;
+            if (!guaranteedFirstDrop && UnityEngine.Random.value > dropChance)
             {
                 return;
             }
 
             int endlessTier = GameManager.Instance != null ? GameManager.Instance.EndlessTier : 0;
-            ItemRarity rarity = LootGenerator.RollNormalRarity(endlessTier);
+            ItemRarity rarity = guaranteedFirstDrop
+                ? LootGenerator.RollFineOrBetterRarity(endlessTier)
+                : LootGenerator.RollNormalRarity(endlessTier);
             LootItem item = LootGenerator.GenerateItem(GetCurrentDropItemLevel(), rarity);
             SpawnDropAt(item, ScatterPosition(dropPos, 0.7f));
         }
@@ -172,6 +179,7 @@ namespace DarkPasture
             }
 
             activeDrops.Add(drop);
+            totalDropsSpawned++;
             drop.Initialize(item, clampedPos, playerTransform, playerInventory, HandleDropFinished);
         }
 
@@ -327,45 +335,8 @@ namespace DarkPasture
 
         private void CreateSharedMaterials()
         {
-            Shader litShader = Shader.Find("Universal Render Pipeline/Lit")
-                ?? Shader.Find("Universal Render Pipeline/Simple Lit")
-                ?? Shader.Find("Standard");
-            if (litShader != null)
-            {
-                coreMaterial = new Material(litShader);
-                coreMaterial.color = Color.white;
-                if (coreMaterial.HasProperty("_BaseColor"))
-                {
-                    coreMaterial.SetColor("_BaseColor", Color.white);
-                }
-            }
-
-            Shader beamShader = Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color")
-                ?? litShader;
-            if (beamShader != null)
-            {
-                beamMaterial = new Material(beamShader);
-                // Configure URP Unlit for clean additive/alpha beam appearance if supported
-                if (beamMaterial.HasProperty("_Surface"))
-                {
-                    beamMaterial.SetFloat("_Surface", 1f);
-                }
-                if (beamMaterial.HasProperty("_SrcBlend"))
-                {
-                    beamMaterial.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                }
-                if (beamMaterial.HasProperty("_DstBlend"))
-                {
-                    beamMaterial.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
-                }
-                if (beamMaterial.HasProperty("_ZWrite"))
-                {
-                    beamMaterial.SetFloat("_ZWrite", 0f);
-                }
-                beamMaterial.renderQueue = 3000;
-            }
+            coreMaterial = VfxShaders.CreateLitMaterial("LootCoreMat", enableEmission: true);
+            beamMaterial = VfxShaders.CreateTransparentUnlitMaterial("LootBeamMat", additive: true);
         }
     }
 }

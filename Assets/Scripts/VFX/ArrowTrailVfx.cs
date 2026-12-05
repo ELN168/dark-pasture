@@ -9,10 +9,16 @@ namespace DarkPasture
     /// </summary>
     public class ArrowTrailVfx : MonoBehaviour
     {
-        private const float DefaultTrailTime = 0.14f;
-        private const float DefaultStartWidth = 0.18f;
-        private const float DefaultEndWidth = 0.01f;
-        private const float DefaultMinVertexDistance = 0.08f;
+        private const float NormalTrailTime = 0.22f;
+        private const float NormalStartWidth = 0.34f;
+        private const float NormalEndWidth = 0.05f;
+        private const float MultishotTrailTime = 0.28f;
+        private const float MultishotStartWidth = 0.46f;
+        private const float MultishotEndWidth = 0.08f;
+        private const float DefaultMinVertexDistance = 0.06f;
+
+        private static Gradient normalGradient;
+        private static Gradient multishotGradient;
 
         private TrailRenderer trail;
         private bool configured;
@@ -38,12 +44,12 @@ namespace DarkPasture
                 trail = gameObject.AddComponent<TrailRenderer>();
             }
 
-            trail.time = DefaultTrailTime;
+            trail.time = NormalTrailTime;
             trail.minVertexDistance = DefaultMinVertexDistance;
-            trail.startWidth = DefaultStartWidth;
-            trail.endWidth = DefaultEndWidth;
-            trail.numCapVertices = 2;
-            trail.numCornerVertices = 1;
+            trail.startWidth = NormalStartWidth;
+            trail.endWidth = NormalEndWidth;
+            trail.numCapVertices = 3;
+            trail.numCornerVertices = 2;
             trail.autodestruct = false;
             trail.shadowCastingMode = ShadowCastingMode.Off;
             trail.receiveShadows = false;
@@ -52,25 +58,12 @@ namespace DarkPasture
 
             var widthCurve = new AnimationCurve(
                 new Keyframe(0f, 1f),
-                new Keyframe(0.55f, 0.55f),
-                new Keyframe(1f, 0.05f));
+                new Keyframe(0.55f, 0.65f),
+                new Keyframe(1f, 0.12f));
             trail.widthCurve = widthCurve;
 
-            var gradient = new Gradient();
-            gradient.SetKeys(
-                new[]
-                {
-                    new GradientColorKey(new Color(1.0f, 0.96f, 0.72f), 0f),
-                    new GradientColorKey(new Color(1.0f, 0.78f, 0.28f), 0.45f),
-                    new GradientColorKey(new Color(0.95f, 0.46f, 0.14f), 1f)
-                },
-                new[]
-                {
-                    new GradientAlphaKey(0.92f, 0f),
-                    new GradientAlphaKey(0.55f, 0.5f),
-                    new GradientAlphaKey(0.0f, 1f)
-                });
-            trail.colorGradient = gradient;
+            EnsureGradients();
+            trail.colorGradient = normalGradient;
 
             Material sharedMat = VfxShaders.GetTrailMaterial();
             if (sharedMat != null)
@@ -87,14 +80,67 @@ namespace DarkPasture
         /// </summary>
         public void OnArrowLaunched()
         {
+            OnArrowLaunched(false);
+        }
+
+        /// <summary>
+        /// Configures normal golden vs vivid electric-cyan Multishot ribbon and begins emitting.
+        /// </summary>
+        public void OnArrowLaunched(bool isMultishot)
+        {
             EnsureConfigured();
             if (trail == null)
             {
                 return;
             }
 
+            EnsureGradients();
+            trail.time = isMultishot ? MultishotTrailTime : NormalTrailTime;
+            trail.startWidth = isMultishot ? MultishotStartWidth : NormalStartWidth;
+            trail.endWidth = isMultishot ? MultishotEndWidth : NormalEndWidth;
+            trail.colorGradient = isMultishot ? multishotGradient : normalGradient;
+
             trail.Clear();
             trail.emitting = true;
+        }
+
+        private static void EnsureGradients()
+        {
+            if (normalGradient == null)
+            {
+                normalGradient = new Gradient();
+                normalGradient.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(1.0f, 0.99f, 0.85f), 0f),
+                        new GradientColorKey(new Color(1.0f, 0.82f, 0.25f), 0.45f),
+                        new GradientColorKey(new Color(0.98f, 0.48f, 0.12f), 1f)
+                    },
+                    new[]
+                    {
+                        new GradientAlphaKey(1.0f, 0f),
+                        new GradientAlphaKey(0.75f, 0.55f),
+                        new GradientAlphaKey(0.0f, 1f)
+                    });
+            }
+
+            if (multishotGradient == null)
+            {
+                multishotGradient = new Gradient();
+                multishotGradient.SetKeys(
+                    new[]
+                    {
+                        new GradientColorKey(new Color(0.92f, 1.0f, 1.0f), 0f),
+                        new GradientColorKey(new Color(0.32f, 0.86f, 1.0f), 0.45f),
+                        new GradientColorKey(new Color(0.18f, 0.46f, 1.0f), 1f)
+                    },
+                    new[]
+                    {
+                        new GradientAlphaKey(1.0f, 0f),
+                        new GradientAlphaKey(0.85f, 0.55f),
+                        new GradientAlphaKey(0.0f, 1f)
+                    });
+            }
         }
 
         /// <summary>

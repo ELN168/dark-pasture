@@ -185,6 +185,7 @@ namespace DarkPasture
             gearBtnImg.color = new Color(0.14f, 0.22f, 0.30f, 0.92f);
             gearToggleButton = gearBtnRect.gameObject.AddComponent<Button>();
             gearToggleButton.targetGraphic = gearBtnImg;
+            gearToggleButton.navigation = new Navigation { mode = Navigation.Mode.None };
             gearToggleButton.onClick.AddListener(ToggleDrawer);
 
             gearToggleLabel = CreateAnchoredText("GearBtnLabel", gearBtnRect,

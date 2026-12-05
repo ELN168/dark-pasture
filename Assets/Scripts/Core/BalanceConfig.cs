@@ -43,15 +43,15 @@ namespace DarkPasture
         /// <summary>Maximum health points of the Ranger.</summary>
         public const float PlayerMaxHp = 100f;
         /// <summary>Brief invulnerability window after taking monster contact damage (seconds).</summary>
-        public const float PlayerHitInvulnDuration = 0.6f;
+        public const float PlayerHitInvulnDuration = 0.85f;
 
         // --- Normal Attack ---
         /// <summary>Minimum interval between consecutive normal shots (seconds).</summary>
-        public const float NormalAttackCooldown = 0.32f;
+        public const float NormalAttackCooldown = 0.30f;
         /// <summary>Auto-aim search radius for targeting the nearest monster (meters).</summary>
-        public const float NormalAttackRange = 14f;
+        public const float NormalAttackRange = 15f;
         /// <summary>Base damage dealt by a normal single arrow.</summary>
-        public const float NormalArrowDamage = 18f;
+        public const float NormalArrowDamage = 22f;
         /// <summary>Flight speed of a normal arrow (meters/second).</summary>
         public const float NormalArrowSpeed = 24f;
         /// <summary>Number of monsters a normal arrow can hit before returning to pool.</summary>
@@ -60,12 +60,14 @@ namespace DarkPasture
         public const float NormalArrowLifetime = 1.6f;
         /// <summary>Knockback impulse strength applied on normal arrow hit.</summary>
         public const float NormalArrowKnockbackForce = 3.5f;
-        /// <summary>Sphere overlap radius for arrow hit detection (meters).</summary>
-        public const float ArrowHitRadius = 0.45f;
+        /// <summary>Horizontal swept collision radius for arrow hit detection (meters).</summary>
+        public const float ArrowHitRadius = 0.55f;
+        /// <summary>Soft aim-assist cone half-angle in degrees when mouse-aiming.</summary>
+        public const float MouseAimAssistHalfAngle = 18f;
         /// <summary>Vertical spawn offset above player origin for arrows (meters).</summary>
-        public const float ArrowSpawnHeight = 1.0f;
+        public const float ArrowSpawnHeight = 0.90f;
         /// <summary>Forward spawn offset along aim direction for arrows (meters).</summary>
-        public const float ArrowSpawnForwardOffset = 0.7f;
+        public const float ArrowSpawnForwardOffset = 0.65f;
 
         // --- Multishot Fan Skill ---
         /// <summary>Arrow count per Multishot level (levels 1 to 4: 5 / 7 / 9 / 11).</summary>
@@ -106,10 +108,10 @@ namespace DarkPasture
         public const float CritChance = 0.12f;
         /// <summary>Damage multiplier applied on a critical strike.</summary>
         public const float CritMultiplier = 1.5f;
-        /// <summary>Lifetime of optional world-space floating damage text fallback (seconds).</summary>
-        public const float FloatingTextDuration = 0.55f;
-        /// <summary>Upward float speed of optional world-space damage text (meters/second).</summary>
-        public const float FloatingTextRiseSpeed = 1.8f;
+        /// <summary>Lifetime of floating damage text (seconds).</summary>
+        public const float FloatingTextDuration = 0.90f;
+        /// <summary>Upward float speed of floating damage text (meters/second).</summary>
+        public const float FloatingTextRiseSpeed = 2.0f;
 
         // --- Object Pooling ---
         /// <summary>Pre-warmed arrow pool count at startup.</summary>
@@ -123,7 +125,7 @@ namespace DarkPasture
 
         // --- Monster Variants ---
         /// <summary>Duration of white material flash when any monster takes damage (seconds).</summary>
-        public const float MonsterHitFlashDuration = 0.10f;
+        public const float MonsterHitFlashDuration = 0.13f;
         /// <summary>Exponential decay rate of knockback velocity on monsters (1/second).</summary>
         public const float MonsterKnockbackDecay = 12f;
 
@@ -131,7 +133,7 @@ namespace DarkPasture
         /// <summary>Chaser max health points.</summary>
         public const float ChaserMaxHp = 45f;
         /// <summary>Chaser chase movement speed (meters/second).</summary>
-        public const float ChaserSpeed = 3.8f;
+        public const float ChaserSpeed = 3.3f;
         /// <summary>Chaser contact attack damage.</summary>
         public const float ChaserDamage = 12f;
         /// <summary>Chaser knockback resistance (0 = full knockback, 1 = immune).</summary>
@@ -139,7 +141,7 @@ namespace DarkPasture
         /// <summary>Chaser contact attack reach (meters).</summary>
         public const float ChaserAttackRange = 1.35f;
         /// <summary>Chaser cooldown between contact hits (seconds).</summary>
-        public const float ChaserAttackCooldown = 1.1f;
+        public const float ChaserAttackCooldown = 1.15f;
         /// <summary>Chaser XP granted on kill (Phase 3 stub).</summary>
         public const int ChaserXpReward = 15;
         /// <summary>Chaser gray-box uniform scale.</summary>
@@ -149,7 +151,7 @@ namespace DarkPasture
         /// <summary>Skitter max health points.</summary>
         public const float SkitterMaxHp = 22f;
         /// <summary>Skitter chase movement speed (meters/second).</summary>
-        public const float SkitterSpeed = 5.8f;
+        public const float SkitterSpeed = 4.6f;
         /// <summary>Skitter contact attack damage.</summary>
         public const float SkitterDamage = 7f;
         /// <summary>Skitter knockback resistance.</summary>
@@ -157,7 +159,7 @@ namespace DarkPasture
         /// <summary>Skitter contact attack reach (meters).</summary>
         public const float SkitterAttackRange = 1.15f;
         /// <summary>Skitter cooldown between contact hits (seconds).</summary>
-        public const float SkitterAttackCooldown = 0.85f;
+        public const float SkitterAttackCooldown = 0.95f;
         /// <summary>Skitter XP granted on kill (Phase 3 stub).</summary>
         public const int SkitterXpReward = 10;
         /// <summary>Skitter gray-box scale (low &amp; narrow).</summary>
@@ -183,17 +185,17 @@ namespace DarkPasture
 
         // --- Monster Spawner ---
         /// <summary>Delay before spawning the very first wave (seconds).</summary>
-        public const float SpawnerInitialDelay = 2.5f;
+        public const float SpawnerInitialDelay = 3.0f;
         /// <summary>Starting interval between wave group spawns (seconds).</summary>
-        public const float SpawnerInitialInterval = 6.8f;
+        public const float SpawnerInitialInterval = 11.5f;
         /// <summary>Minimum interval floor as waves accelerate (seconds).</summary>
-        public const float SpawnerMinInterval = 1.4f;
+        public const float SpawnerMinInterval = 2.4f;
         /// <summary>Interval reduction per spawned wave (seconds).</summary>
-        public const float SpawnerIntervalDecayPerWave = 0.16f;
+        public const float SpawnerIntervalDecayPerWave = 0.35f;
         /// <summary>Minimum monsters spawned per edge group.</summary>
         public const int SpawnerMinGroupSize = 4;
         /// <summary>Maximum monsters spawned per edge group.</summary>
-        public const int SpawnerMaxGroupSize = 8;
+        public const int SpawnerMaxGroupSize = 7;
         /// <summary>Maximum simultaneous live monsters allowed in the scene.</summary>
         public const int SpawnerMaxLiveMonsters = 45;
         /// <summary>Random scatter radius around a group's edge spawn anchor (meters).</summary>
@@ -202,14 +204,16 @@ namespace DarkPasture
         public const float SpawnerEdgeInset = 0.9f;
         /// <summary>Duration of the eased early-game onboarding curve before Tier 2 escalation (seconds).</summary>
         public const float EarlyWaveDurationSeconds = 90f;
+        /// <summary>Elapsed time before Brute monsters can begin spawning (seconds).</summary>
+        public const float BruteUnlockSeconds = 60f;
         /// <summary>Minimum group size during the opening waves.</summary>
         public const int EarlyWaveMinGroupSize = 2;
         /// <summary>Maximum group size during the opening waves.</summary>
         public const int EarlyWaveMaxGroupSize = 3;
         /// <summary>Starting monster damage multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
-        public const float EarlyWaveDamageMultiplier = 0.55f;
+        public const float EarlyWaveDamageMultiplier = 0.40f;
         /// <summary>Starting monster HP multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
-        public const float EarlyWaveHpMultiplier = 0.80f;
+        public const float EarlyWaveHpMultiplier = 0.70f;
         /// <summary>Preferred minimum distance from the player when selecting an edge spawn anchor (meters).</summary>
         public const float MinSpawnDistanceFromPlayer = 18.0f;
         /// <summary>Spawn weight for Chaser monsters.</summary>
@@ -269,11 +273,13 @@ namespace DarkPasture
 
         // --- Loot Drops & Rarities ---
         /// <summary>Probability a slain Chaser drops an equipment item.</summary>
-        public const float LootDropChanceChaser = 0.14f;
+        public const float LootDropChanceChaser = 0.24f;
         /// <summary>Probability a slain Skitter drops an equipment item.</summary>
-        public const float LootDropChanceSkitter = 0.09f;
+        public const float LootDropChanceSkitter = 0.18f;
         /// <summary>Probability a slain Brute drops an equipment item.</summary>
-        public const float LootDropChanceBrute = 0.28f;
+        public const float LootDropChanceBrute = 0.45f;
+        /// <summary>Guaranteed first loot drop by this many normal kills if none dropped yet.</summary>
+        public const int GuaranteedFirstLootKillCount = 3;
         /// <summary>Probability any slain non-boss monster restores +1 potion charge if below max.</summary>
         public const float LootPotionRefillChance = 0.045f;
 
@@ -305,7 +311,7 @@ namespace DarkPasture
         /// <summary>Item base stat &amp; affix roll scales by rarity (Common/Fine/Gilded/Relic).</summary>
         public static readonly float[] RarityPowerMultipliers = { 1.0f, 1.25f, 1.55f, 1.95f };
         /// <summary>Loot beam vertical height in meters per rarity (Common/Fine/Gilded/Relic).</summary>
-        public static readonly float[] LootBeamHeights = { 1.6f, 3.0f, 4.6f, 6.4f };
+        public static readonly float[] LootBeamHeights = { 2.8f, 4.2f, 5.6f, 7.2f };
 
         /// <summary>Base slot implicit values at Item Level 1 (scaled by item level &amp; rarity).</summary>
         public const float BaseBowFlatDamage = 3.5f;

@@ -34,6 +34,7 @@ namespace DarkPasture
         public bool IsFinalBoss { get; private set; }
         public string DisplayTitle { get; private set; } = "THORNBACK BULL";
         public bool IsWindingUpCharge => actionState == BossActionState.ChargeWindup;
+        public override float HitRadius => IsFinalBoss ? 1.50f : 1.25f;
 
         /// <summary>
         /// Configures this pooled boss as either the Mid-Run Elite Vanguard or the Final Boss Bull.

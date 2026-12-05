@@ -11,7 +11,8 @@ namespace DarkPasture
         private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorPropId = Shader.PropertyToID("_Color");
         private static readonly int EmissionColorPropId = Shader.PropertyToID("_EmissionColor");
-        private static readonly Color FlashWhiteEmission = new Color(1.35f, 1.35f, 1.35f, 1f);
+        private static readonly Color FlashWhiteBase = new Color(2.0f, 2.0f, 2.0f, 1f);
+        private static readonly Color FlashWhiteEmission = new Color(1.9f, 1.9f, 1.9f, 1f);
 
         private Renderer[] cachedRenderers;
         private MaterialPropertyBlock propertyBlock;
@@ -65,7 +66,7 @@ namespace DarkPasture
 
             flashRemaining = Mathf.Max(flashRemaining, duration);
             isFlashing = true;
-            ApplyBlock(Color.white, FlashWhiteEmission);
+            ApplyBlock(FlashWhiteBase, FlashWhiteEmission);
         }
 
         /// <summary>

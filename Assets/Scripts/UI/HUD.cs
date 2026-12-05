@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace DarkPasture
@@ -417,9 +418,9 @@ namespace DarkPasture
 
             int totalSeconds = Mathf.FloorToInt(gm.ElapsedTime);
             int level = playerStats != null ? playerStats.Level : 1;
-            string bestRarity = LootManager.Instance != null
+            string bestRarity = LootManager.Instance != null && LootManager.Instance.TotalItemsCollected > 0
                 ? LootItem.GetRarityLabel(LootManager.Instance.BestRarityFound)
-                : "COMMON";
+                : "NONE";
 
             if (isOver && gameOverSummaryText != null)
             {
@@ -458,6 +459,7 @@ namespace DarkPasture
             muteButtonBg.color = new Color(0.14f, 0.22f, 0.30f, 0.92f);
             Button muteBtn = muteGo.AddComponent<Button>();
             muteBtn.targetGraphic = muteButtonBg;
+            muteBtn.navigation = new Navigation { mode = Navigation.Mode.None };
             muteBtn.onClick.AddListener(OnMuteToggleClicked);
             muteButtonLabel = CreateAnchoredText("MuteBtnLabel", muteBtnRect,
                 Vector2.zero, Vector2.one, "AUDIO ON", 22, TextAnchor.MiddleCenter, Color.white);
@@ -468,12 +470,14 @@ namespace DarkPasture
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(24f, -314f), new Vector2(-24f, -282f),
                 new Color(0.10f, 0.12f, 0.18f, 0.90f));
+            xpBg.GetComponent<Image>().raycastTarget = false;
 
             RectTransform xpFillRect = CreateStretchPanel("XPBarFill", xpBg,
                 Vector2.zero, Vector2.one, new Color(0.32f, 0.62f, 0.96f, 1f));
             xpFillRect.offsetMin = new Vector2(3f, 3f);
             xpFillRect.offsetMax = new Vector2(-3f, -3f);
             xpFillImage = xpFillRect.GetComponent<Image>();
+            xpFillImage.raycastTarget = false;
             xpFillImage.sprite = fillSprite;
             xpFillImage.type = Image.Type.Filled;
             xpFillImage.fillMethod = Image.FillMethod.Horizontal;
@@ -489,6 +493,7 @@ namespace DarkPasture
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
                 new Vector2(48f, -390f), new Vector2(-48f, -324f),
                 new Color(0.10f, 0.05f, 0.07f, 0.92f));
+            bossPanel.GetComponent<Image>().raycastTarget = false;
             bossBarRoot = bossPanel.gameObject;
 
             bossNameText = CreateAnchoredText("BossTitle", bossPanel,
@@ -499,12 +504,14 @@ namespace DarkPasture
             RectTransform bossFillBg = CreateStretchPanel("BossFillBg", bossPanel,
                 new Vector2(0.03f, 0.08f), new Vector2(0.97f, 0.48f),
                 new Color(0.18f, 0.10f, 0.12f, 1f));
+            bossFillBg.GetComponent<Image>().raycastTarget = false;
 
             RectTransform bossFillRect = CreateStretchPanel("BossFill", bossFillBg,
                 Vector2.zero, Vector2.one, new Color(0.86f, 0.18f, 0.22f, 1f));
             bossFillRect.offsetMin = new Vector2(2f, 2f);
             bossFillRect.offsetMax = new Vector2(-2f, -2f);
             bossHpFillImage = bossFillRect.GetComponent<Image>();
+            bossHpFillImage.raycastTarget = false;
             bossHpFillImage.sprite = fillSprite;
             bossHpFillImage.type = Image.Type.Filled;
             bossHpFillImage.fillMethod = Image.FillMethod.Horizontal;
@@ -601,7 +608,7 @@ namespace DarkPasture
                 new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.58f),
                 "MOVE: WASD / Arrows / Left Touch Stick\n" +
                 "SHOOT: Hold Left Click / J / ATK Button\n" +
-                "MULTISHOT: Space  |  DODGE: Shift  |  HEAL: Q / E\n" +
+                "MULTISHOT: Space / Right Click  |  DODGE: Shift  |  HEAL: Q / E\n" +
                 "GEAR BAG: I / Tab",
                 24, TextAnchor.MiddleCenter, new Color(0.76f, 0.82f, 0.88f, 1f));
 
@@ -610,6 +617,7 @@ namespace DarkPasture
                 new Color(0.22f, 0.68f, 0.36f, 1f));
             Button startBtn = startBtnRect.gameObject.AddComponent<Button>();
             startBtn.targetGraphic = startBtnRect.GetComponent<Image>();
+            startBtn.navigation = new Navigation { mode = Navigation.Mode.None };
             startBtn.onClick.AddListener(OnStartClicked);
             Text startLbl = CreateAnchoredText("StartLbl", startBtnRect,
                 Vector2.zero, Vector2.one, "START", 38, TextAnchor.MiddleCenter, Color.white);
@@ -694,10 +702,12 @@ namespace DarkPasture
         private static void OnMuteToggleClicked()
         {
             AudioManager.EnsureInstance().ToggleMute();
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
         }
 
         private static void OnStartClicked()
         {
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.StartRun();

@@ -146,7 +146,7 @@ namespace DarkPasture
             int maxCount = maxGroupSize;
             if (isEarlyPhase)
             {
-                if (waveIndex < 3)
+                if (waveIndex < 4)
                 {
                     minCount = BalanceConfig.EarlyWaveMinGroupSize;
                     maxCount = BalanceConfig.EarlyWaveMaxGroupSize;
@@ -190,10 +190,12 @@ namespace DarkPasture
             bool isEarlyPhase = runTier == 1 && elapsed < BalanceConfig.EarlyWaveDurationSeconds;
 
             float wChaser = BalanceConfig.SpawnerWeightChaser;
-            float wSkitter = BalanceConfig.SpawnerWeightSkitter;
-            float wBrute = isEarlyPhase
-                ? (waveIndex <= 2 ? 0f : 0.10f)
-                : (BalanceConfig.SpawnerWeightBrute + (runTier >= 3 ? 0.12f : 0f));
+            float wSkitter = waveIndex <= 1 ? 0f : BalanceConfig.SpawnerWeightSkitter;
+            float wBrute = elapsed < BalanceConfig.BruteUnlockSeconds
+                ? 0f
+                : (isEarlyPhase
+                    ? 0.10f
+                    : (BalanceConfig.SpawnerWeightBrute + (runTier >= 3 ? 0.12f : 0f)));
             float totalWeight = wChaser + wSkitter + wBrute;
             float roll = Random.value * totalWeight;
 

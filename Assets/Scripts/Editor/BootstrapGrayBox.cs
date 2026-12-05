@@ -31,7 +31,7 @@ namespace DarkPasture.Editor
 
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            Material groundMat = CreateOrUpdateMaterial("GroundMat", new Color(0.14f, 0.19f, 0.15f, 1f));
+            Material groundMat = CreateOrUpdatePastureGroundMaterial();
             Material wallMat = CreateOrUpdateMaterial("WallMat", new Color(0.28f, 0.30f, 0.32f, 1f));
             Material playerMat = CreateOrUpdateMaterial("PlayerMat", new Color(0.22f, 0.78f, 0.34f, 1f));
 
@@ -153,7 +153,8 @@ namespace DarkPasture.Editor
             GameObject ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
             ground.name = "Ground";
             ground.transform.SetParent(arenaRoot.transform, false);
-            ground.transform.localScale = new Vector3(width / 10f, 1f, depth / 10f);
+            // Extend ground past the fence perimeter so outer forest trees sit on pasture earth instead of void
+            ground.transform.localScale = new Vector3((width + 24f) / 10f, 1f, (depth + 24f) / 10f);
             AssignMaterial(ground, groundMat);
 
             float wallHeight = BalanceConfig.WallHeight;
@@ -292,14 +293,14 @@ namespace DarkPasture.Editor
             touchControls = canvasGo.AddComponent<TouchControls>();
             hud = canvasGo.AddComponent<HUD>();
 
-            // --- Left Virtual Joystick Area ---
+            // --- Left Virtual Joystick Area (compact bottom-left corner so desktop arena clicks shoot freely) ---
             RectTransform joyArea = CreateUiPanel("JoystickTouchArea", canvasGo.transform,
-                new Vector2(0f, 0f), new Vector2(0.5f, 0.45f), Vector2.zero, Vector2.zero,
+                new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(185f, 185f), new Vector2(280f, 280f),
                 new Color(1f, 1f, 1f, 0.01f), null);
             EventTrigger joyTrigger = joyArea.gameObject.AddComponent<EventTrigger>();
 
             RectTransform joyBg = CreateUiPanel("JoystickBg", joyArea,
-                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-40f, -40f), new Vector2(220f, 220f),
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220f, 220f),
                 new Color(1f, 1f, 1f, 0.20f), knobSprite);
             joyBg.GetComponent<Image>().raycastTarget = false;
 
@@ -349,18 +350,20 @@ namespace DarkPasture.Editor
             tcSo.FindProperty("potionCountText").objectReferenceValue = potionBadge;
             tcSo.ApplyModifiedPropertiesWithoutUndo();
 
-            // --- Top HUD ---
+            // --- Top HUD (non-interactive panels must not block mouse shooting) ---
             RectTransform topBar = CreateUiPanel("TopHUD", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
                 new Color(0f, 0f, 0f, 0.40f), uiSprite);
             topBar.offsetMin = new Vector2(24f, -210f);
             topBar.offsetMax = new Vector2(-24f, -24f);
+            topBar.GetComponent<Image>().raycastTarget = false;
 
             RectTransform hpBg = CreateUiPanel("HPBarBg", topBar,
                 new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -44f), new Vector2(0f, 44f),
                 new Color(0.15f, 0.15f, 0.15f, 0.9f), uiSprite);
             hpBg.offsetMin = new Vector2(24f, -68f);
             hpBg.offsetMax = new Vector2(-24f, -20f);
+            hpBg.GetComponent<Image>().raycastTarget = false;
 
             RectTransform hpFillRect = CreateUiPanel("HPBarFill", hpBg,
                 new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero,
@@ -368,6 +371,7 @@ namespace DarkPasture.Editor
             hpFillRect.offsetMin = new Vector2(4f, 4f);
             hpFillRect.offsetMax = new Vector2(-4f, -4f);
             Image hpFillImg = hpFillRect.GetComponent<Image>();
+            hpFillImg.raycastTarget = false;
             hpFillImg.type = Image.Type.Filled;
             hpFillImg.fillMethod = Image.FillMethod.Horizontal;
             hpFillImg.fillOrigin = 0;
@@ -444,6 +448,7 @@ namespace DarkPasture.Editor
                 name, parent, anchoredPos, size, color, label, font, sprite, out Image bgImage);
             Button button = rect.gameObject.AddComponent<Button>();
             button.targetGraphic = bgImage;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
 
             RectTransform cdRect = CreateUiPanel(name + "_CooldownFill", rect,
                 Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
@@ -528,6 +533,137 @@ namespace DarkPasture.Editor
             txt.raycastTarget = false;
             if (font != null) txt.font = font;
             return txt;
+        }
+
+        private static Material CreateOrUpdatePastureGroundMaterial()
+        {
+            Material mat = CreateOrUpdateMaterial("GroundMat", Color.white);
+            Texture2D groundTex = CreateOrUpdatePastureGroundTexture();
+            if (groundTex != null)
+            {
+                Vector2 tiling = new Vector2(14f, 14f);
+                mat.mainTexture = groundTex;
+                mat.mainTextureScale = tiling;
+                if (mat.HasProperty("_BaseMap"))
+                {
+                    mat.SetTexture("_BaseMap", groundTex);
+                    mat.SetTextureScale("_BaseMap", tiling);
+                }
+            }
+            if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", 0.08f);
+            }
+
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Texture2D CreateOrUpdatePastureGroundTexture()
+        {
+            string texPath = $"{MaterialsFolderPath}/PastureGroundTex.png";
+            const int size = 256;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+            var pixels = new Color[size * size];
+
+            Color deepMoss = new Color(0.10f, 0.15f, 0.11f, 1f);
+            Color midGrass = new Color(0.16f, 0.23f, 0.16f, 1f);
+            Color warmTurf = new Color(0.22f, 0.28f, 0.18f, 1f);
+            Color darkEarth = new Color(0.23f, 0.19f, 0.15f, 1f);
+            Color stoneFleck = new Color(0.36f, 0.37f, 0.34f, 1f);
+
+            for (int y = 0; y < size; y++)
+            {
+                float v = (float)y / size;
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (float)x / size;
+                    float nLarge = TileableNoise(u, v, 4f, 11);
+                    float nMed = TileableNoise(u, v, 10f, 37);
+                    float nFine = TileableNoise(u, v, 28f, 73);
+                    float nDirt = TileableNoise(u, v, 3f, 109);
+
+                    Color c = Color.Lerp(deepMoss, midGrass, nLarge);
+                    c = Color.Lerp(c, warmTurf, Mathf.Clamp01((nMed - 0.35f) * 1.4f) * 0.55f);
+
+                    // Organic dirt/earth patches for strong visual ground landmarks during WASD movement
+                    float dirtMask = Mathf.SmoothStep(0.58f, 0.78f, nDirt * 0.7f + nMed * 0.3f);
+                    c = Color.Lerp(c, darkEarth, dirtMask * 0.85f);
+
+                    // Subtle grass blade grain & occasional pale pasture pebbles
+                    float grain = (nFine - 0.5f) * 0.09f;
+                    c.r = Mathf.Clamp01(c.r + grain);
+                    c.g = Mathf.Clamp01(c.g + grain * 1.2f);
+                    c.b = Mathf.Clamp01(c.b + grain * 0.8f);
+
+                    if (nFine > 0.90f && nMed > 0.65f)
+                    {
+                        c = Color.Lerp(c, stoneFleck, 0.75f);
+                    }
+
+                    pixels[y * size + x] = c;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, false);
+
+            byte[] pngBytes = tex.EncodeToPNG();
+            Object.DestroyImmediate(tex);
+
+            string fullPath = Path.Combine(Directory.GetCurrentDirectory(), texPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
+            File.WriteAllBytes(fullPath, pngBytes);
+            AssetDatabase.ImportAsset(texPath, ImportAssetOptions.ForceUpdate);
+
+            TextureImporter importer = AssetImporter.GetAtPath(texPath) as TextureImporter;
+            if (importer != null)
+            {
+                importer.wrapMode = TextureWrapMode.Repeat;
+                importer.filterMode = FilterMode.Bilinear;
+                importer.mipmapEnabled = true;
+                importer.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
+        }
+
+        private static float TileableNoise(float u, float v, float period, int seed)
+        {
+            float px = u * period;
+            float py = v * period;
+            int p = Mathf.Max(1, Mathf.RoundToInt(period));
+            int x0 = Mathf.FloorToInt(px) % p;
+            int y0 = Mathf.FloorToInt(py) % p;
+            if (x0 < 0) x0 += p;
+            if (y0 < 0) y0 += p;
+            int x1 = (x0 + 1) % p;
+            int y1 = (y0 + 1) % p;
+
+            float fx = px - Mathf.Floor(px);
+            float fy = py - Mathf.Floor(py);
+            fx = fx * fx * (3f - 2f * fx);
+            fy = fy * fy * (3f - 2f * fy);
+
+            float v00 = Hash2D(x0, y0, seed);
+            float v10 = Hash2D(x1, y0, seed);
+            float v01 = Hash2D(x0, y1, seed);
+            float v11 = Hash2D(x1, y1, seed);
+
+            float ix0 = Mathf.Lerp(v00, v10, fx);
+            float ix1 = Mathf.Lerp(v01, v11, fx);
+            return Mathf.Lerp(ix0, ix1, fy);
+        }
+
+        private static float Hash2D(int x, int y, int seed)
+        {
+            unchecked
+            {
+                int h = x * 374761393 + y * 668265263 + seed * 1442695041;
+                h = (h ^ (h >> 13)) * 1274126177;
+                h ^= h >> 16;
+                return (h & 0x7FFFFFFF) / (float)0x7FFFFFFF;
+            }
         }
 
         private static Material CreateOrUpdateMaterial(string matName, Color color)

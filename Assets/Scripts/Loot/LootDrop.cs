@@ -11,9 +11,11 @@ namespace DarkPasture
     {
         private static readonly int BaseColorPropId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorPropId = Shader.PropertyToID("_Color");
+        private static readonly int EmissionColorPropId = Shader.PropertyToID("_EmissionColor");
 
         private Renderer coreRenderer;
         private Renderer beamRenderer;
+        private Renderer baseRingRenderer;
         private Transform beamTransform;
         private Transform coreTransform;
         private TextMesh labelMesh;
@@ -63,14 +65,34 @@ namespace DarkPasture
             if (beamRenderer != null && beamMaterial != null) beamRenderer.sharedMaterial = beamMaterial;
             beamTransform = beamGo.transform;
 
+            GameObject ringGo = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ringGo.name = "LootBaseRing";
+            ringGo.transform.SetParent(transform, false);
+            ringGo.transform.localPosition = new Vector3(0f, 0.04f, 0f);
+            ringGo.transform.localScale = new Vector3(1.15f, 0.03f, 1.15f);
+            Collider ringCol = ringGo.GetComponent<Collider>();
+            if (ringCol != null) Destroy(ringCol);
+            baseRingRenderer = ringGo.GetComponent<Renderer>();
+            if (baseRingRenderer != null && beamMaterial != null) baseRingRenderer.sharedMaterial = beamMaterial;
+
             var labelGo = new GameObject("LootLabel");
             labelGo.transform.SetParent(transform, false);
             labelGo.transform.localPosition = new Vector3(0f, 1.35f, 0f);
             labelMesh = labelGo.AddComponent<TextMesh>();
+            Font builtinFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            if (builtinFont != null)
+            {
+                labelMesh.font = builtinFont;
+                MeshRenderer labelRenderer = labelGo.GetComponent<MeshRenderer>();
+                if (labelRenderer != null && builtinFont.material != null)
+                {
+                    labelRenderer.sharedMaterial = builtinFont.material;
+                }
+            }
             labelMesh.anchor = TextAnchor.MiddleCenter;
             labelMesh.alignment = TextAlignment.Center;
-            labelMesh.characterSize = 0.09f;
-            labelMesh.fontSize = 36;
+            labelMesh.characterSize = 0.11f;
+            labelMesh.fontSize = 40;
             labelMesh.fontStyle = FontStyle.Bold;
             labelTransform = labelGo.transform;
         }
@@ -211,26 +233,32 @@ namespace DarkPasture
                 coreRenderer.GetPropertyBlock(coreMpb);
                 coreMpb.SetColor(BaseColorPropId, rarityColor);
                 coreMpb.SetColor(ColorPropId, rarityColor);
+                coreMpb.SetColor(EmissionColorPropId, rarityColor * 0.85f);
                 coreRenderer.SetPropertyBlock(coreMpb);
             }
 
             if (beamTransform != null && beamRenderer != null)
             {
-                float beamWidth = item.Rarity == ItemRarity.Relic ? 0.28f
-                    : item.Rarity == ItemRarity.Gilded ? 0.22f
-                    : item.Rarity == ItemRarity.Fine ? 0.16f : 0.10f;
+                float beamWidth = item.Rarity == ItemRarity.Relic ? 0.44f
+                    : item.Rarity == ItemRarity.Gilded ? 0.34f
+                    : item.Rarity == ItemRarity.Fine ? 0.26f : 0.20f;
                 beamTransform.localScale = new Vector3(beamWidth, beamHeight * 0.5f, beamWidth);
                 beamTransform.localPosition = new Vector3(0f, beamHeight * 0.5f, 0f);
 
                 Color beamColor = rarityColor;
-                beamColor.a = item.Rarity == ItemRarity.Common ? 0.22f
-                    : item.Rarity == ItemRarity.Fine ? 0.36f
-                    : item.Rarity == ItemRarity.Gilded ? 0.50f : 0.68f;
+                beamColor.a = item.Rarity == ItemRarity.Common ? 0.48f
+                    : item.Rarity == ItemRarity.Fine ? 0.64f
+                    : item.Rarity == ItemRarity.Gilded ? 0.78f : 0.92f;
 
                 beamRenderer.GetPropertyBlock(beamMpb);
                 beamMpb.SetColor(BaseColorPropId, beamColor);
                 beamMpb.SetColor(ColorPropId, beamColor);
                 beamRenderer.SetPropertyBlock(beamMpb);
+
+                if (baseRingRenderer != null)
+                {
+                    baseRingRenderer.SetPropertyBlock(beamMpb);
+                }
             }
 
             if (labelMesh != null)

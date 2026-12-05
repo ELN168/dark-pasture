@@ -1,25 +1,29 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DarkPasture
 {
     /// <summary>
     /// Pooled straight-line arrow projectile with configurable pierce count and lifetime.
-    /// Zero allocations during flight or hit detection.
+    /// Uses zero-allocation 2D XZ swept segment-vs-circle hit detection against MonsterBase.ActiveMonsters
+    /// so arrows never miss low monsters (e.g., spiders), never tunnel at low WebGL FPS, and never suffer
+    /// from PhysX static collider sync lag.
     /// </summary>
     public class Arrow : MonoBehaviour
     {
-        private const int MaxOverlapResults = 16;
         private const int MaxTrackedHits = 16;
+        private const int MaxFrameCandidates = 16;
 
         [SerializeField] private float hitRadius = BalanceConfig.ArrowHitRadius;
-        [SerializeField] private LayerMask monsterLayerMask = ~0;
 
-        private readonly Collider[] overlapBuffer = new Collider[MaxOverlapResults];
         private readonly int[] hitInstanceIds = new int[MaxTrackedHits];
+        private readonly MonsterBase[] candidateMonsters = new MonsterBase[MaxFrameCandidates];
+        private readonly float[] candidateParamT = new float[MaxFrameCandidates];
 
         private PoolManager poolManager;
         private ArrowTrailVfx trailVfx;
         private Vector3 moveDirection;
+        private Vector3 previousPosition;
         private float flightSpeed;
         private float baseDamage;
         private float critChance = BalanceConfig.CritChance;
@@ -46,7 +50,8 @@ namespace DarkPasture
             float knockback,
             float lifetime,
             PoolManager pool,
-            float critChanceOverride = -1f)
+            float critChanceOverride = -1f,
+            bool isMultishot = false)
         {
             Vector3 flatDir = new Vector3(direction.x, 0f, direction.z);
             if (flatDir.sqrMagnitude < 0.0001f)
@@ -58,6 +63,8 @@ namespace DarkPasture
             transform.SetPositionAndRotation(origin, Quaternion.LookRotation(flatDir, Vector3.up));
 
             moveDirection = flatDir;
+            // Start the first sweep from the Ranger's body so monsters in melee range are never skipped
+            previousPosition = origin - flatDir * BalanceConfig.ArrowSpawnForwardOffset;
             flightSpeed = speed;
             baseDamage = damage;
             critChance = critChanceOverride >= 0f ? critChanceOverride : BalanceConfig.CritChance;
@@ -71,7 +78,7 @@ namespace DarkPasture
             EnsureTrailVfx();
             if (trailVfx != null)
             {
-                trailVfx.OnArrowLaunched();
+                trailVfx.OnArrowLaunched(isMultishot);
             }
         }
 
@@ -106,37 +113,46 @@ namespace DarkPasture
             }
 
             float dt = Time.deltaTime;
-            transform.position += moveDirection * (flightSpeed * dt);
+            Vector3 segStart = previousPosition;
+            Vector3 segEnd = transform.position + moveDirection * (flightSpeed * dt);
+            transform.position = segEnd;
+            previousPosition = segEnd;
             remainingLifetime -= dt;
+
+            if (CheckSweptHits(segStart, segEnd))
+            {
+                return;
+            }
 
             if (remainingLifetime <= 0f || IsOutOfArenaBounds())
             {
                 ReleaseSelf();
-                return;
             }
-
-            CheckHits();
         }
 
-        private void CheckHits()
+        /// <summary>
+        /// Sweeps the XZ segment [segStart, segEnd] against all active living monsters,
+        /// resolving impacts in order of travel along the segment. Returns true if arrow was released.
+        /// </summary>
+        private bool CheckSweptHits(Vector3 segStart, Vector3 segEnd)
         {
-            int count = Physics.OverlapSphereNonAlloc(
-                transform.position,
-                hitRadius,
-                overlapBuffer,
-                monsterLayerMask.value,
-                QueryTriggerInteraction.Collide);
-
-            for (int i = 0; i < count; i++)
+            List<MonsterBase> active = MonsterBase.ActiveMonsters;
+            int activeCount = active.Count;
+            if (activeCount == 0)
             {
-                Collider col = overlapBuffer[i];
-                if (col == null)
-                {
-                    continue;
-                }
+                return false;
+            }
 
-                MonsterBase monster = col.GetComponentInParent<MonsterBase>();
-                if (monster == null || monster.IsDead)
+            float segDx = segEnd.x - segStart.x;
+            float segDz = segEnd.z - segStart.z;
+            float segLenSqr = segDx * segDx + segDz * segDz;
+            float arrowRad = Mathf.Max(0.25f, hitRadius);
+
+            int candidateCount = 0;
+            for (int i = 0; i < activeCount; i++)
+            {
+                MonsterBase monster = active[i];
+                if (monster == null || monster.IsDead || !monster.gameObject.activeInHierarchy)
                 {
                     continue;
                 }
@@ -147,7 +163,53 @@ namespace DarkPasture
                     continue;
                 }
 
-                RecordHit(id);
+                Vector3 mPos = monster.transform.position;
+                float toMx = mPos.x - segStart.x;
+                float toMz = mPos.z - segStart.z;
+
+                float t = 0f;
+                if (segLenSqr > 0.000001f)
+                {
+                    t = Mathf.Clamp01((toMx * segDx + toMz * segDz) / segLenSqr);
+                }
+
+                float closestX = segStart.x + segDx * t;
+                float closestZ = segStart.z + segDz * t;
+                float diffX = mPos.x - closestX;
+                float diffZ = mPos.z - closestZ;
+                float combinedRadius = arrowRad + monster.HitRadius;
+
+                if (diffX * diffX + diffZ * diffZ <= combinedRadius * combinedRadius)
+                {
+                    if (candidateCount < MaxFrameCandidates)
+                    {
+                        // Insertion-sort by t so the closest monster along flight path is hit first
+                        int insertIdx = candidateCount;
+                        while (insertIdx > 0 && candidateParamT[insertIdx - 1] > t)
+                        {
+                            candidateMonsters[insertIdx] = candidateMonsters[insertIdx - 1];
+                            candidateParamT[insertIdx] = candidateParamT[insertIdx - 1];
+                            insertIdx--;
+                        }
+
+                        candidateMonsters[insertIdx] = monster;
+                        candidateParamT[insertIdx] = t;
+                        candidateCount++;
+                    }
+                }
+            }
+
+            for (int i = 0; i < candidateCount; i++)
+            {
+                MonsterBase monster = candidateMonsters[i];
+                candidateMonsters[i] = null;
+
+                if (monster == null || monster.IsDead)
+                {
+                    continue;
+                }
+
+                RecordHit(monster.GetInstanceID());
                 float dealt = DamageSystem.ApplyDamage(monster, baseDamage, moveDirection, knockbackForce, critChance);
                 if (dealt > 0f)
                 {
@@ -158,9 +220,11 @@ namespace DarkPasture
                 if (remainingPierce <= 0)
                 {
                     ReleaseSelf();
-                    return;
+                    return true;
                 }
             }
+
+            return false;
         }
 
         private bool HasAlreadyHit(int instanceId)

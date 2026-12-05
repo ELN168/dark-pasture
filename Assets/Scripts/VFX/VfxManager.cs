@@ -294,6 +294,39 @@ namespace DarkPasture
             }
         }
 
+        /// <summary>
+        /// Emits a fan-shaped cyan-gold muzzle spark burst when casting Multishot.
+        /// </summary>
+        public void EmitMultishotBurst(Vector3 worldPos, Vector3 aimDir)
+        {
+            InitializePoolsIfNeeded();
+            if (hitSparkSystem == null)
+            {
+                return;
+            }
+
+            Vector3 flatAim = new Vector3(aimDir.x, 0f, aimDir.z);
+            if (flatAim.sqrMagnitude < 0.0001f) flatAim = Vector3.forward;
+            flatAim.Normalize();
+
+            var emitParams = new ParticleSystem.EmitParams
+            {
+                position = worldPos,
+                startColor = new Color(0.45f, 0.92f, 1.0f, 1f),
+                startSize = 0.30f,
+                startLifetime = 0.22f,
+                applyShapeToPosition = false
+            };
+
+            for (int i = -3; i <= 3; i++)
+            {
+                Vector3 dir = Quaternion.AngleAxis(i * 9f, Vector3.up) * flatAim;
+                dir.y = 0.15f;
+                emitParams.velocity = dir.normalized * UnityEngine.Random.Range(4.0f, 6.8f);
+                hitSparkSystem.Emit(emitParams, 1);
+            }
+        }
+
         private void EmitHitSparks(Vector3 worldPos, bool isCrit)
         {
             if (hitSparkSystem == null)
@@ -301,7 +334,7 @@ namespace DarkPasture
                 return;
             }
 
-            int count = isCrit ? 7 : 4;
+            int count = isCrit ? 10 : 6;
             Color sparkColor = isCrit
                 ? new Color(1.0f, 0.86f, 0.22f, 1f)
                 : new Color(1.0f, 0.96f, 0.82f, 1f);
@@ -310,7 +343,7 @@ namespace DarkPasture
             {
                 position = worldPos,
                 startColor = sparkColor,
-                startSize = isCrit ? 0.24f : 0.16f,
+                startSize = isCrit ? 0.34f : 0.24f,
                 applyShapeToPosition = false
             };
 
@@ -318,7 +351,7 @@ namespace DarkPasture
             {
                 Vector3 dir = UnityEngine.Random.onUnitSphere;
                 dir.y = Mathf.Abs(dir.y) * 0.7f + 0.2f;
-                emitParams.velocity = dir.normalized * UnityEngine.Random.Range(2.4f, isCrit ? 5.2f : 3.8f);
+                emitParams.velocity = dir.normalized * UnityEngine.Random.Range(2.8f, isCrit ? 5.8f : 4.2f);
                 hitSparkSystem.Emit(emitParams, 1);
             }
         }

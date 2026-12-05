@@ -77,10 +77,10 @@ namespace DarkPasture.Editor
             var bundle = new CharacterAssetBundle
             {
                 RogueMat = CreateOrUpdateUrpMaterial("RogueMat", RogueTexture, Color.white, false),
-                SkeletonMat = CreateOrUpdateUrpMaterial("SkeletonMat", SkeletonTexture, Color.white, false),
-                BossSkeletonMat = CreateOrUpdateUrpMaterial("BossSkeletonMat", SkeletonTexture, new Color(0.95f, 0.58f, 0.58f, 1f), false),
+                SkeletonMat = CreateOrUpdateUrpMaterial("SkeletonMat", SkeletonTexture, Color.white, false, enableEmissionKeyword: true),
+                BossSkeletonMat = CreateOrUpdateUrpMaterial("BossSkeletonMat", SkeletonTexture, new Color(0.95f, 0.58f, 0.58f, 1f), false, enableEmissionKeyword: true),
                 HalloweenBitsMat = CreateOrUpdateUrpMaterial("HalloweenBitsMat", HalloweenTexture, Color.white, false),
-                ArrowGoldMat = CreateOrUpdateUrpMaterial("ArrowGoldMat", null, new Color(1f, 0.85f, 0.25f, 1f), true)
+                ArrowGoldMat = CreateOrUpdateUrpMaterial("ArrowGoldMat", null, new Color(1f, 0.88f, 0.28f, 1f), true)
             };
 
             bundle.RangerController = BuildRangerController();
@@ -284,6 +284,135 @@ namespace DarkPasture.Editor
                 SpawnEnvironmentProp(envRoot.transform, EnvFolder + "/" + model,
                     pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, null);
             }
+
+            // --- Interior Pasture Landmarks (visible from spawn and throughout the 44x44m arena; zero colliders) ---
+            BuildInteriorPastureProps(envRoot.transform, bundle, rng, halfW, halfD,
+                deadTreeModels, natureTreeModels, rockModels, grassModels);
+        }
+
+        private static void BuildInteriorPastureProps(
+            Transform envRoot,
+            CharacterAssetBundle bundle,
+            System.Random rng,
+            float halfW,
+            float halfD,
+            string[] deadTreeModels,
+            string[] natureTreeModels,
+            string[] rockModels,
+            string[] grassModels)
+        {
+            // Curated inner landmark ring (7..11.5m from spawn) guaranteed visible on frame 1 around the Ranger
+            // while keeping the central 4.5m spawn clearing and SW camera sightline directly over spawn clear.
+            Vector3[] curatedTreePositions =
+            {
+                new Vector3(7.5f, 0f, 6.8f),
+                new Vector3(-7.2f, 0f, 8.2f),
+                new Vector3(8.8f, 0f, -6.2f),
+                new Vector3(-11.5f, 0f, -3.5f),
+                new Vector3(2.5f, 0f, 11.2f),
+                new Vector3(13.5f, 0f, 12.5f),
+                new Vector3(-14.2f, 0f, 13.8f),
+                new Vector3(14.8f, 0f, -13.2f),
+                new Vector3(-13.8f, 0f, -14.0f),
+                new Vector3(-3.5f, 0f, 16.5f),
+                new Vector3(16.8f, 0f, 2.0f),
+                new Vector3(-16.5f, 0f, 4.5f)
+            };
+
+            for (int i = 0; i < curatedTreePositions.Length; i++)
+            {
+                float yaw = (float)rng.NextDouble() * 360f;
+                float scale = 0.78f + (float)rng.NextDouble() * 0.32f;
+                bool useDead = i % 3 != 2;
+                if (useDead)
+                {
+                    string model = deadTreeModels[i % deadTreeModels.Length];
+                    SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                        curatedTreePositions[i], Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, bundle.HalloweenBitsMat);
+                }
+                else
+                {
+                    string model = natureTreeModels[i % natureTreeModels.Length];
+                    SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                        curatedTreePositions[i], Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, null);
+                }
+            }
+
+            // Weathered ruined pasture fence segments & stone pillars inside the arena
+            Vector3[] ruinPositions =
+            {
+                new Vector3(5.8f, 0f, -2.6f),
+                new Vector3(-6.4f, 0f, 3.2f),
+                new Vector3(10.5f, 0f, 8.8f),
+                new Vector3(-10.2f, 0f, -9.4f),
+                new Vector3(1.5f, 0f, -12.5f),
+                new Vector3(-12.8f, 0f, 9.6f)
+            };
+            float[] ruinYaws = { 28f, -35f, 75f, 140f, 12f, -68f };
+            for (int i = 0; i < ruinPositions.Length; i++)
+            {
+                string model = i % 2 == 0 ? "fence_broken.fbx" : "fence_pillar.fbx";
+                SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                    ruinPositions[i], Quaternion.Euler(0f, ruinYaws[i], 0f), Vector3.one * 0.92f, bundle.HalloweenBitsMat);
+            }
+
+            // Interior rocks & boulders (6 near spawn + 16 scattered across pasture)
+            Vector3[] nearRocks =
+            {
+                new Vector3(4.8f, 0f, 3.4f),
+                new Vector3(-5.2f, 0f, 1.8f),
+                new Vector3(3.2f, 0f, -5.6f),
+                new Vector3(-3.8f, 0f, -6.2f),
+                new Vector3(7.4f, 0f, 1.2f),
+                new Vector3(-2.4f, 0f, 7.0f)
+            };
+            for (int i = 0; i < nearRocks.Length; i++)
+            {
+                float yaw = (float)rng.NextDouble() * 360f;
+                float scale = 0.58f + (float)rng.NextDouble() * 0.38f;
+                string model = rockModels[i % rockModels.Length];
+                SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                    nearRocks[i], Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, null);
+            }
+
+            for (int i = 0; i < 16; i++)
+            {
+                Vector3 pos = SampleInteriorPoint(rng, 7.5f, halfW - 2.2f, halfD - 2.2f);
+                float yaw = (float)rng.NextDouble() * 360f;
+                float scale = 0.55f + (float)rng.NextDouble() * 0.50f;
+                string model = rockModels[rng.Next(rockModels.Length)];
+                SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                    pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, null);
+            }
+
+            // Lush scattered dark-pasture grass tufts across the entire interior (zero colliders)
+            for (int i = 0; i < 76; i++)
+            {
+                float minDist = i < 18 ? 2.6f : 5.0f;
+                float maxExtent = i < 18 ? 11.5f : (halfW - 1.5f);
+                Vector3 pos = SampleInteriorPoint(rng, minDist, maxExtent, Mathf.Min(maxExtent, halfD - 1.5f));
+                float yaw = (float)rng.NextDouble() * 360f;
+                float scale = 2.6f + (float)rng.NextDouble() * 1.1f;
+                string model = grassModels[rng.Next(grassModels.Length)];
+                SpawnEnvironmentProp(envRoot, EnvFolder + "/" + model,
+                    pos, Quaternion.Euler(0f, yaw, 0f), Vector3.one * scale, null);
+            }
+        }
+
+        private static Vector3 SampleInteriorPoint(System.Random rng, float minRadiusFromCenter, float maxX, float maxZ)
+        {
+            float minSqr = minRadiusFromCenter * minRadiusFromCenter;
+            for (int attempt = 0; attempt < 16; attempt++)
+            {
+                float x = Mathf.Lerp(-maxX, maxX, (float)rng.NextDouble());
+                float z = Mathf.Lerp(-maxZ, maxZ, (float)rng.NextDouble());
+                if (x * x + z * z >= minSqr)
+                {
+                    return new Vector3(x, 0f, z);
+                }
+            }
+
+            return new Vector3(minRadiusFromCenter, 0f, 0f);
         }
 
         private static Vector3 GetPerimeterPoint(int side, float along, float extentX, float extentZ)
@@ -333,7 +462,7 @@ namespace DarkPasture.Editor
                 GameObject mesh = InstantiateModelClean(fbx, "ArrowMesh", root.transform);
                 mesh.transform.localPosition = Vector3.zero;
                 mesh.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                mesh.transform.localScale = Vector3.one * 1.15f;
+                mesh.transform.localScale = Vector3.one * 1.65f;
                 ApplyMaterialToHierarchy(mesh, arrowMat);
             }
 
@@ -369,6 +498,12 @@ namespace DarkPasture.Editor
             string prefabPath = PrefabsFolder + "/Monster_Skitter.prefab";
             GameObject root = CreateMonsterRoot<MonsterSkitter>("Monster_Skitter", 1.0f);
             root.transform.localScale = BalanceConfig.SkitterScale;
+            BoxCollider skitterCol = root.GetComponent<BoxCollider>();
+            if (skitterCol != null)
+            {
+                skitterCol.size = new Vector3(1.1f, 1.8f, 1.1f);
+                skitterCol.center = new Vector3(0f, 0.4f, 0f);
+            }
 
             GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(SpiderFbx);
             if (fbx != null)
@@ -377,7 +512,7 @@ namespace DarkPasture.Editor
                 visual.transform.localPosition = new Vector3(0f, -0.5f, 0f);
                 visual.transform.localRotation = Quaternion.identity;
                 visual.transform.localScale = new Vector3(0.33f, 0.42f, 0.33f);
-                UpgradeMaterialsToUrp(visual);
+                UpgradeMaterialsToUrp(visual, enableEmissionKeyword: true);
                 AttachAnimator(visual, controller);
             }
 
@@ -859,7 +994,7 @@ namespace DarkPasture.Editor
             }
         }
 
-        private static void UpgradeMaterialsToUrp(GameObject root)
+        private static void UpgradeMaterialsToUrp(GameObject root, bool enableEmissionKeyword = false)
         {
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit")
                 ?? Shader.Find("Universal Render Pipeline/Simple Lit")
@@ -891,6 +1026,13 @@ namespace DarkPasture.Editor
                     if (src != null && src.shader != null
                         && src.shader.name.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal))
                     {
+                        if (enableEmissionKeyword && src.HasProperty("_EmissionColor"))
+                        {
+                            src.EnableKeyword("_EMISSION");
+                            src.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                            src.SetColor("_EmissionColor", new Color(0.002f, 0.002f, 0.002f, 1f));
+                            EditorUtility.SetDirty(src);
+                        }
                         continue;
                     }
 
@@ -913,6 +1055,14 @@ namespace DarkPasture.Editor
                         }
                         if (urpMat.HasProperty("_Smoothness")) urpMat.SetFloat("_Smoothness", 0.25f);
                         AssetDatabase.CreateAsset(urpMat, assetPath);
+                    }
+
+                    if (enableEmissionKeyword && urpMat.HasProperty("_EmissionColor"))
+                    {
+                        urpMat.EnableKeyword("_EMISSION");
+                        urpMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                        urpMat.SetColor("_EmissionColor", new Color(0.002f, 0.002f, 0.002f, 1f));
+                        EditorUtility.SetDirty(urpMat);
                     }
 
                     mats[m] = urpMat;
@@ -939,24 +1089,25 @@ namespace DarkPasture.Editor
             }
             else
             {
-                CreateOrUpdateKeeperMaterial("URP_Lit", litShader, transparent: false, additive: false);
+                CreateOrUpdateKeeperMaterial("URP_Lit", litShader, transparent: false, additive: false, enableEmission: true);
             }
 
             Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
             if (unlitShader != null)
             {
-                CreateOrUpdateKeeperMaterial("URP_Unlit_Transparent", unlitShader, transparent: true, additive: true);
+                CreateOrUpdateKeeperMaterial("URP_Unlit_Transparent", unlitShader, transparent: true, additive: true, enableEmission: false);
             }
 
             Shader particlesShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (particlesShader != null)
             {
-                CreateOrUpdateKeeperMaterial("URP_Particles_Unlit", particlesShader, transparent: true, additive: false);
+                CreateOrUpdateKeeperMaterial("URP_Particles_Unlit", particlesShader, transparent: true, additive: false, enableEmission: false);
+                CreateOrUpdateKeeperMaterial("URP_Particles_Additive", particlesShader, transparent: true, additive: true, enableEmission: false);
             }
         }
 
         private static void CreateOrUpdateKeeperMaterial(
-            string matName, Shader shader, bool transparent, bool additive)
+            string matName, Shader shader, bool transparent, bool additive, bool enableEmission)
         {
             string assetPath = RuntimeMaterialsFolder + "/" + matName + ".mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
@@ -973,6 +1124,13 @@ namespace DarkPasture.Editor
             mat.color = Color.white;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
 
+            if (enableEmission && mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+                mat.SetColor("_EmissionColor", new Color(0.002f, 0.002f, 0.002f, 1f));
+            }
+
             if (transparent)
             {
                 if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
@@ -981,6 +1139,11 @@ namespace DarkPasture.Editor
                 if (mat.HasProperty("_DstBlend"))
                 {
                     mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+                }
+                if (mat.HasProperty("_SrcBlendAlpha")) mat.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+                if (mat.HasProperty("_DstBlendAlpha"))
+                {
+                    mat.SetFloat("_DstBlendAlpha", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
                 }
                 if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
                 mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
@@ -991,7 +1154,7 @@ namespace DarkPasture.Editor
         }
 
         private static Material CreateOrUpdateUrpMaterial(
-            string matName, string texturePath, Color tint, bool emissive)
+            string matName, string texturePath, Color tint, bool emissive, bool enableEmissionKeyword = false)
         {
             string assetPath = MaterialsFolder + "/" + matName + ".mat";
             Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
@@ -1017,12 +1180,13 @@ namespace DarkPasture.Editor
             }
             if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.22f);
 
-            if (emissive)
+            if (emissive || enableEmissionKeyword)
             {
                 mat.EnableKeyword("_EMISSION");
+                mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 if (mat.HasProperty("_EmissionColor"))
                 {
-                    mat.SetColor("_EmissionColor", tint * 0.45f);
+                    mat.SetColor("_EmissionColor", emissive ? (tint * 0.95f) : new Color(0.002f, 0.002f, 0.002f, 1f));
                 }
             }
 

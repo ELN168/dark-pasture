@@ -5,6 +5,8 @@ namespace DarkPasture
     /// </summary>
     public class MonsterSkitter : MonsterBase
     {
+        public override float HitRadius => 0.62f;
+
         protected override void ApplyVariantDefaults()
         {
             maxHp = BalanceConfig.SkitterMaxHp;

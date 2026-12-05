@@ -12,18 +12,19 @@ namespace DarkPasture
     public class DamageNumberVfx : MonoBehaviour
     {
         private const int PrewarmedLabelCount = 1000;
-        private const float WorldUnitsPerPixel = 0.018f;
+        private const float WorldUnitsPerPixel = 0.028f;
         private const float NormalScale = 1.0f;
-        private const float CritScale = 1.42f;
+        private const float CritScale = 1.48f;
         private const float CritDurationScale = 1.30f;
 
-        private static readonly Color NormalColor = new Color(1.0f, 0.98f, 0.92f, 1f);
-        private static readonly Color CritColor = new Color(1.0f, 0.84f, 0.16f, 1f);
-        private static readonly Color OutlineColor = new Color(0.05f, 0.05f, 0.08f, 0.95f);
+        private static readonly Color NormalColor = new Color(1.0f, 0.99f, 0.92f, 1f);
+        private static readonly Color CritColor = new Color(1.0f, 0.86f, 0.14f, 1f);
+        private static readonly Color OutlineColor = new Color(0.03f, 0.03f, 0.06f, 1.0f);
 
         private static string[] normalLabels;
         private static string[] critLabels;
 
+        private Canvas worldCanvas;
         private Text labelText;
         private Outline labelOutline;
         private Action<DamageNumberVfx> onComplete;
@@ -43,12 +44,13 @@ namespace DarkPasture
         {
             EnsureLabelCache();
 
-            Canvas canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.sortingOrder = 50;
+            worldCanvas = gameObject.AddComponent<Canvas>();
+            worldCanvas.renderMode = RenderMode.WorldSpace;
+            worldCanvas.overrideSorting = true;
+            worldCanvas.sortingOrder = 100;
 
             RectTransform rt = GetComponent<RectTransform>();
-            rt.sizeDelta = new Vector2(220f, 80f);
+            rt.sizeDelta = new Vector2(260f, 96f);
             rt.localScale = Vector3.one * WorldUnitsPerPixel;
 
             var textGo = new GameObject("Label");
@@ -63,7 +65,7 @@ namespace DarkPasture
             labelText.alignment = TextAnchor.MiddleCenter;
             labelText.horizontalOverflow = HorizontalWrapMode.Overflow;
             labelText.verticalOverflow = VerticalWrapMode.Overflow;
-            labelText.fontSize = 44;
+            labelText.fontSize = 48;
             labelText.fontStyle = FontStyle.Bold;
             labelText.raycastTarget = false;
             if (font != null)
@@ -73,7 +75,7 @@ namespace DarkPasture
 
             labelOutline = textGo.AddComponent<Outline>();
             labelOutline.effectColor = OutlineColor;
-            labelOutline.effectDistance = new Vector2(2.4f, -2.4f);
+            labelOutline.effectDistance = new Vector2(3.0f, -3.0f);
         }
 
         /// <summary>
@@ -85,19 +87,31 @@ namespace DarkPasture
             if (labelText != null)
             {
                 labelText.text = FormatDamageLabel(rounded, isCrit);
-                labelText.fontSize = isCrit ? 52 : 42;
+                labelText.fontSize = isCrit ? 64 : 48;
             }
 
             baseColor = isCrit ? CritColor : NormalColor;
             targetScale = isCrit ? CritScale : NormalScale;
-            duration = Mathf.Max(0.25f, BalanceConfig.FloatingTextDuration * (isCrit ? CritDurationScale : 1f));
+            duration = Mathf.Max(0.35f, BalanceConfig.FloatingTextDuration * (isCrit ? CritDurationScale : 1f));
             elapsed = 0f;
             onComplete = releaseCallback;
             isActive = true;
 
-            float jitterX = UnityEngine.Random.Range(-0.32f, 0.32f);
-            float jitterZ = UnityEngine.Random.Range(-0.22f, 0.22f);
-            transform.position = worldPos + new Vector3(jitterX, 0.35f, jitterZ);
+            if (cachedCamera == null)
+            {
+                cachedCamera = Camera.main;
+            }
+
+            if (worldCanvas != null && cachedCamera != null)
+            {
+                worldCanvas.worldCamera = cachedCamera;
+            }
+
+            float jitterX = UnityEngine.Random.Range(-0.36f, 0.36f);
+            float jitterZ = UnityEngine.Random.Range(-0.24f, 0.24f);
+            // Pull slightly toward the orthographic camera so damage numbers are never depth-occluded by 3D monster/tree meshes
+            Vector3 towardCamera = cachedCamera != null ? (-cachedCamera.transform.forward * 1.8f) : Vector3.zero;
+            transform.position = worldPos + new Vector3(jitterX, 0.55f, jitterZ) + towardCamera;
             velocity = new Vector3(jitterX * 0.6f, BalanceConfig.FloatingTextRiseSpeed * (isCrit ? 1.15f : 1.0f), jitterZ * 0.6f);
 
             ApplyVisualState(0f);
@@ -161,10 +175,10 @@ namespace DarkPasture
                 : 1.0f;
             transform.localScale = Vector3.one * (WorldUnitsPerPixel * targetScale * pop);
 
-            // Hold solid alpha for the first 45%, then fade smoothly to 0
-            float alpha = normalizedTime < 0.45f
+            // Hold solid alpha for the first 55%, then fade smoothly to 0
+            float alpha = normalizedTime < 0.55f
                 ? 1f
-                : Mathf.Clamp01(1f - (normalizedTime - 0.45f) / 0.55f);
+                : Mathf.Clamp01(1f - (normalizedTime - 0.55f) / 0.45f);
 
             if (labelText != null)
             {

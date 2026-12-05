@@ -66,6 +66,7 @@ namespace DarkPasture
         public float MaxHp => Mathf.Max(1f, maxHp);
         public float HealthNormalized => Mathf.Clamp01(currentHp / MaxHp);
         public Color VariantColor => defaultColor;
+        public virtual float HitRadius => 0.72f;
         protected Color DefaultColor => defaultColor;
 
         protected virtual void Awake()
