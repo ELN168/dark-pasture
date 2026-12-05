@@ -16,18 +16,24 @@ namespace DarkPasture
         [SerializeField] private float arrowLifetime = BalanceConfig.NormalArrowLifetime;
 
         private float cooldownRemaining;
+        private float cooldownMultiplier = 1f;
 
         public int SkillLevel => Mathf.Clamp(skillLevel, 1, BalanceConfig.MultishotArrowCounts.Length);
         public int ArrowCount => BalanceConfig.MultishotArrowCounts[SkillLevel - 1];
         public float SpreadAngle => BalanceConfig.MultishotSpreadAngles[SkillLevel - 1];
         public int PierceCount => BalanceConfig.MultishotPierceCounts[SkillLevel - 1];
-        public float CooldownDuration => Mathf.Max(0.05f, cooldown);
+        public float CooldownDuration => Mathf.Max(0.25f, cooldown * cooldownMultiplier);
         public float CooldownRemaining => Mathf.Max(0f, cooldownRemaining);
         public float CooldownNormalized => CooldownRemaining / CooldownDuration;
         public bool IsReady => cooldownRemaining <= 0f;
 
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
+            {
+                return;
+            }
+
             if (cooldownRemaining > 0f)
             {
                 cooldownRemaining = Mathf.Max(0f, cooldownRemaining - Time.deltaTime);
@@ -43,9 +49,17 @@ namespace DarkPasture
         }
 
         /// <summary>
+        /// Scales Multishot cooldown via equipment cooldown reduction (clamped).
+        /// </summary>
+        public void SetCooldownMultiplier(float multiplier)
+        {
+            cooldownMultiplier = Mathf.Clamp(multiplier, 0.35f, 1.5f);
+        }
+
+        /// <summary>
         /// Attempts to fire a Multishot fan from origin along aimDirection using the shared PoolManager.
         /// </summary>
-        public bool TryFire(Vector3 origin, Vector3 aimDirection, float baseArrowDamage, PoolManager pool)
+        public bool TryFire(Vector3 origin, Vector3 aimDirection, float baseArrowDamage, PoolManager pool, float critChanceOverride = -1f)
         {
             if (!IsReady || pool == null)
             {
@@ -88,7 +102,8 @@ namespace DarkPasture
                     pierce,
                     knockbackForce,
                     arrowLifetime,
-                    pool);
+                    pool,
+                    critChanceOverride);
             }
 
             cooldownRemaining = CooldownDuration;

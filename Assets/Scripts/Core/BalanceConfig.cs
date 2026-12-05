@@ -212,5 +212,182 @@ namespace DarkPasture
         public const float JoystickMaxRadius = 90f;
         /// <summary>Normalized dead-zone threshold (0..1) below which joystick outputs zero.</summary>
         public const float JoystickDeadZone = 0.12f;
+
+        // =========================================================================
+        // PHASE 3: LEVELING, LOOT, EQUIPMENT, MINI-BOSS & 5-10 MIN RUN LOOP
+        // =========================================================================
+
+        // --- Leveling (Lv 1 to 15) ---
+        /// <summary>Maximum achievable Ranger level.</summary>
+        public const int MaxPlayerLevel = 15;
+        /// <summary>XP required to advance from level (index + 1) to (index + 2).</summary>
+        public static readonly int[] XpToNextLevelTable =
+        {
+            90, 140, 200, 270, 350, 440, 540,
+            660, 790, 940, 1100, 1280, 1480, 1700
+        };
+        /// <summary>Ranger levels that automatically unlock Multishot tiers 1..4 (5/7/9/11 arrows).</summary>
+        public static readonly int[] MultishotUnlockLevels = { 1, 4, 8, 12 };
+        /// <summary>Bonus max HP gained per level above 1.</summary>
+        public const float LevelUpHpGain = 14f;
+        /// <summary>Bonus base arrow damage gained per level above 1.</summary>
+        public const float LevelUpDamageGain = 2.4f;
+        /// <summary>Bonus attack speed fraction (+2.5%) gained per level above 1.</summary>
+        public const float LevelUpAttackSpeedPctGain = 0.025f;
+        /// <summary>Bonus crit chance (+1%) gained per level above 1.</summary>
+        public const float LevelUpCritChanceGain = 0.01f;
+        /// <summary>Bonus movement speed fraction (+1.2%) gained per level above 1.</summary>
+        public const float LevelUpMoveSpeedPctGain = 0.012f;
+        /// <summary>Fraction of max HP restored immediately upon leveling up.</summary>
+        public const float LevelUpHealPercent = 0.35f;
+        /// <summary>Brief invulnerability grace duration granted on level-up (seconds).</summary>
+        public const float LevelUpInvulnDuration = 1.0f;
+        /// <summary>Maximum allowed crit chance cap (0..1).</summary>
+        public const float MaxCritChanceCap = 0.75f;
+        /// <summary>Maximum allowed cooldown reduction cap (0..1).</summary>
+        public const float MaxCooldownReductionCap = 0.45f;
+        /// <summary>Minimum floor for normal attack cooldown after attack speed scaling (seconds).</summary>
+        public const float MinAttackCooldownFloor = 0.11f;
+
+        // --- Inventory & Equipment ---
+        /// <summary>Number of equipment slots (Bow, Quiver, Cloak, Charm).</summary>
+        public const int EquipmentSlotCount = 4;
+        /// <summary>Maximum unequipped items held in the Ranger's pack.</summary>
+        public const int InventoryBagCapacity = 12;
+
+        // --- Loot Drops & Rarities ---
+        /// <summary>Probability a slain Chaser drops an equipment item.</summary>
+        public const float LootDropChanceChaser = 0.14f;
+        /// <summary>Probability a slain Skitter drops an equipment item.</summary>
+        public const float LootDropChanceSkitter = 0.09f;
+        /// <summary>Probability a slain Brute drops an equipment item.</summary>
+        public const float LootDropChanceBrute = 0.28f;
+        /// <summary>Probability any slain non-boss monster restores +1 potion charge if below max.</summary>
+        public const float LootPotionRefillChance = 0.045f;
+
+        /// <summary>Base rarity weights for normal monster drops: Common, Fine, Gilded, Relic.</summary>
+        public const float RarityWeightCommon = 0.56f;
+        public const float RarityWeightFine = 0.30f;
+        public const float RarityWeightGilded = 0.11f;
+        public const float RarityWeightRelic = 0.03f;
+
+        /// <summary>Guaranteed high-rarity drop chance of Relic (vs Gilded) on Mid-Run Elite.</summary>
+        public const float EliteBossRelicChance = 0.22f;
+        /// <summary>Guaranteed high-rarity drop chance of Relic (vs Gilded) on Final Boss.</summary>
+        public const float FinalBossRelicChance = 0.55f;
+        /// <summary>Extra Fine+ bonus drops spawned by Mid-Run Elite.</summary>
+        public const int EliteBossBonusDropCount = 1;
+        /// <summary>Extra Fine+ bonus drops spawned by Final Boss.</summary>
+        public const int FinalBossBonusDropCount = 2;
+
+        /// <summary>Affix count ranges per rarity (min, max inclusive).</summary>
+        public const int AffixCountCommonMin = 0;
+        public const int AffixCountCommonMax = 0;
+        public const int AffixCountFineMin = 1;
+        public const int AffixCountFineMax = 1;
+        public const int AffixCountGildedMin = 2;
+        public const int AffixCountGildedMax = 3;
+        public const int AffixCountRelicMin = 3;
+        public const int AffixCountRelicMax = 4;
+
+        /// <summary>Item base stat &amp; affix roll scales by rarity (Common/Fine/Gilded/Relic).</summary>
+        public static readonly float[] RarityPowerMultipliers = { 1.0f, 1.25f, 1.55f, 1.95f };
+        /// <summary>Loot beam vertical height in meters per rarity (Common/Fine/Gilded/Relic).</summary>
+        public static readonly float[] LootBeamHeights = { 1.6f, 3.0f, 4.6f, 6.4f };
+
+        /// <summary>Base slot implicit values at Item Level 1 (scaled by item level &amp; rarity).</summary>
+        public const float BaseBowFlatDamage = 3.5f;
+        public const float BaseBowDamagePerItemLevel = 1.4f;
+        public const float BaseQuiverAttackSpeedPct = 0.05f;
+        public const float BaseQuiverAttackSpeedPerItemLevel = 0.012f;
+        public const float BaseCloakMaxHp = 18f;
+        public const float BaseCloakMaxHpPerItemLevel = 6.5f;
+        public const float BaseCharmCritChancePct = 0.03f;
+        public const float BaseCharmCritPerItemLevel = 0.008f;
+
+        /// <summary>Affix roll base ranges at Item Level 1 (min, max) and per-item-level scaling.</summary>
+        public const float AffixFlatDamageMin = 2.0f;
+        public const float AffixFlatDamageMax = 4.5f;
+        public const float AffixFlatDamagePerLevel = 0.9f;
+        public const float AffixAttackSpeedMin = 0.04f;
+        public const float AffixAttackSpeedMax = 0.09f;
+        public const float AffixAttackSpeedPerLevel = 0.008f;
+        public const float AffixCritChanceMin = 0.025f;
+        public const float AffixCritChanceMax = 0.055f;
+        public const float AffixCritChancePerLevel = 0.005f;
+        public const float AffixMaxHpMin = 12f;
+        public const float AffixMaxHpMax = 24f;
+        public const float AffixMaxHpPerLevel = 4.5f;
+        public const float AffixMoveSpeedMin = 0.03f;
+        public const float AffixMoveSpeedMax = 0.07f;
+        public const float AffixMoveSpeedPerLevel = 0.005f;
+        public const float AffixCooldownReductionMin = 0.04f;
+        public const float AffixCooldownReductionMax = 0.08f;
+        public const float AffixCooldownReductionPerLevel = 0.006f;
+
+        /// <summary>Loot pooling, pickup magnet, and lifetime settings.</summary>
+        public const int LootPoolInitialSize = 18;
+        public const int LootPoolMaxSize = 48;
+        public const int MaxActiveGroundDrops = 24;
+        public const float LootMagnetRadius = 3.6f;
+        public const float LootPickupRadius = 1.25f;
+        public const float LootMagnetSpeed = 11.5f;
+        public const float LootDespawnSeconds = 80f;
+        public const float LootDropScatterRadius = 1.4f;
+
+        // --- Elite & Final Mini-Boss (Thornback Vanguard / Thornback Bull) ---
+        public const float EliteBossMaxHp = 900f;
+        public const float EliteBossSpeed = 3.25f;
+        public const float EliteBossDamage = 24f;
+        public const float EliteBossKnockbackResist = 0.85f;
+        public const float EliteBossAttackRange = 2.0f;
+        public const float EliteBossAttackCooldown = 1.35f;
+        public const int EliteBossXpReward = 220;
+        public static readonly Vector3 EliteBossScale = new Vector3(1.95f, 2.05f, 2.25f);
+
+        public const float FinalBossMaxHp = 2450f;
+        public const float FinalBossSpeed = 3.45f;
+        public const float FinalBossDamage = 32f;
+        public const float FinalBossKnockbackResist = 0.92f;
+        public const float FinalBossAttackRange = 2.35f;
+        public const float FinalBossAttackCooldown = 1.25f;
+        public const int FinalBossXpReward = 550;
+        public static readonly Vector3 FinalBossScale = new Vector3(2.45f, 2.55f, 2.85f);
+
+        /// <summary>Telegraphed charge rush tuning for MonsterBoss.</summary>
+        public const float BossChargeCooldown = 6.2f;
+        public const float BossChargeMinRange = 4.0f;
+        public const float BossChargeMaxRange = 14.5f;
+        public const float BossChargeWindupDuration = 0.85f;
+        public const float BossChargeDuration = 0.55f;
+        public const float BossChargeSpeedMultiplier = 3.5f;
+        public const float BossChargeDamageMultiplier = 1.45f;
+        public const float BossChargeHitRadius = 1.85f;
+
+        // --- 5-10 Minute Run Loop & Wave Escalation ---
+        /// <summary>Elapsed time (seconds) when Tier 2 wave escalation starts (1:30).</summary>
+        public const float Tier2StartSeconds = 90f;
+        /// <summary>Elapsed time (seconds) when the Mid-Run Elite Vanguard spawns (2:30).</summary>
+        public const float MidBossTriggerSeconds = 150f;
+        /// <summary>Elapsed time (seconds) when Tier 3 wave escalation starts (3:15).</summary>
+        public const float Tier3StartSeconds = 195f;
+        /// <summary>Elapsed time (seconds) when the Final Boss Thornback Bull spawns (5:15).</summary>
+        public const float FinalBossTriggerSeconds = 315f;
+        /// <summary>Interval between recurring Apex Bosses during Endless mode (seconds).</summary>
+        public const float EndlessBossIntervalSeconds = 150f;
+
+        /// <summary>Monster scaling multipliers per run tier (Tier 1 / Tier 2 / Tier 3).</summary>
+        public const float Tier2HpMultiplier = 1.30f;
+        public const float Tier2DamageMultiplier = 1.15f;
+        public const float Tier2XpMultiplier = 1.15f;
+        public const float Tier3HpMultiplier = 1.75f;
+        public const float Tier3DamageMultiplier = 1.30f;
+        public const float Tier3XpMultiplier = 1.30f;
+
+        /// <summary>Per-tier additive scaling applied in Endless mode after Victory.</summary>
+        public const float EndlessHpScalePerTier = 0.45f;
+        public const float EndlessDamageScalePerTier = 0.25f;
+        public const float EndlessXpScalePerTier = 0.30f;
+        public const float EndlessRelicBonusPerTier = 0.04f;
     }
 }

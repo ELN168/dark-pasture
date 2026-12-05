@@ -16,6 +16,7 @@ namespace DarkPasture
         [SerializeField] private float mapHalfDepth = BalanceConfig.MapHalfDepth;
         [SerializeField] private float boundsPadding = BalanceConfig.PlayerBoundsPadding;
         [SerializeField] private PlayerHealth playerHealth;
+        [SerializeField] private PlayerStats playerStats;
 
         private CharacterController characterController;
         private Vector2 joystickInput;
@@ -36,6 +37,10 @@ namespace DarkPasture
             if (playerHealth == null)
             {
                 playerHealth = GetComponent<PlayerHealth>();
+            }
+            if (playerStats == null)
+            {
+                playerStats = GetComponent<PlayerStats>();
             }
         }
 
@@ -133,7 +138,8 @@ namespace DarkPasture
             if (inputDir.sqrMagnitude > 0.0001f)
             {
                 lastMoveDirection = inputDir.normalized;
-                return inputDir * moveSpeed;
+                float effectiveSpeed = playerStats != null ? playerStats.EffectiveMoveSpeed : moveSpeed;
+                return inputDir * effectiveSpeed;
             }
 
             return Vector3.zero;

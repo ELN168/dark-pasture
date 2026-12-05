@@ -32,13 +32,36 @@ namespace UnityEngine
     public enum LightType { Spot, Directional, Point, Area }
     public enum LightShadows { None, Hard, Soft }
     public enum TextAnchor { UpperLeft, UpperCenter, UpperRight, MiddleLeft, MiddleCenter, MiddleRight, LowerLeft, LowerCenter, LowerRight }
+    public enum TextAlignment { Left, Center, Right }
+    public enum FontStyle { Normal, Bold, Italic, BoldAndItalic }
+    public enum HorizontalWrapMode { Wrap, Overflow }
+    public enum Space { World, Self }
     public enum RenderMode { ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace }
 
     public enum KeyCode
     {
-        None, Space, A, D, E, J, Q, S, W,
+        None, Space, Tab, Escape, A, D, E, I, J, Q, S, W,
         LeftArrow, RightArrow, UpArrow, DownArrow,
         LeftShift, RightShift
+    }
+
+    public struct Rect
+    {
+        public float x, y, width, height;
+        public Rect(float x, float y, float width, float height)
+        {
+            this.x = x; this.y = y; this.width = width; this.height = height;
+        }
+    }
+
+    public class RectOffset
+    {
+        public int left, right, top, bottom;
+        public RectOffset() { }
+        public RectOffset(int left, int right, int top, int bottom)
+        {
+            this.left = left; this.right = right; this.top = top; this.bottom = bottom;
+        }
     }
 
     public struct Vector2
@@ -94,6 +117,7 @@ namespace UnityEngine
         public float x, y, z, w;
         public static readonly Quaternion identity = new Quaternion { w = 1f };
         public static Quaternion Euler(float x, float y, float z) => identity;
+        public static Quaternion Euler(Vector3 euler) => identity;
         public static Quaternion LookRotation(Vector3 forward, Vector3 upwards) => identity;
         public static Quaternion AngleAxis(float angle, Vector3 axis) => identity;
         public static Quaternion Slerp(Quaternion a, Quaternion b, float t) => b;
@@ -107,6 +131,7 @@ namespace UnityEngine
         public static readonly Color gray = new Color(0.5f, 0.5f, 0.5f, 1f);
         public static readonly Color yellow = new Color(1f, 0.92f, 0.016f, 1f);
         public Color(float r, float g, float b, float a) { this.r = r; this.g = g; this.b = b; this.a = a; }
+        public static Color Lerp(Color a, Color b, float t) => b;
     }
 
     public struct LayerMask
@@ -131,6 +156,7 @@ namespace UnityEngine
 
     public static class Mathf
     {
+        public const float PI = 3.14159274f;
         public static float Max(float a, float b) => a > b ? a : b;
         public static int Max(int a, int b) => a > b ? a : b;
         public static float Min(float a, float b) => a < b ? a : b;
@@ -140,6 +166,11 @@ namespace UnityEngine
         public static float Clamp01(float value) => Clamp(value, 0f, 1f);
         public static float Abs(float f) => f < 0f ? -f : f;
         public static float Exp(float power) => (float)Math.Exp(power);
+        public static float Pow(float f, float p) => (float)Math.Pow(f, p);
+        public static float Sin(float f) => (float)Math.Sin(f);
+        public static float Lerp(float a, float b, float t) => a + (b - a) * Clamp01(t);
+        public static float PingPong(float t, float length) => length > 0f ? t % length : 0f;
+        public static float Round(float f) => (float)Math.Round(f);
         public static int FloorToInt(float f) => (int)Math.Floor(f);
         public static int CeilToInt(float f) => (int)Math.Ceiling(f);
         public static int RoundToInt(float f) => (int)Math.Round(f);
@@ -157,6 +188,7 @@ namespace UnityEngine
     public static class Time
     {
         public static float deltaTime => 0.016f;
+        public static float time => 0f;
     }
 
     public static class Debug
@@ -211,17 +243,22 @@ namespace UnityEngine
     public class Transform : Component
     {
         public Vector3 position { get; set; }
+        public Vector3 localPosition { get; set; }
         public Quaternion rotation { get; set; }
+        public Quaternion localRotation { get; set; }
         public Vector3 localScale { get; set; }
         public Vector3 forward => Vector3.forward;
         public void SetParent(Transform p, bool worldPositionStays) { }
         public void SetPositionAndRotation(Vector3 position, Quaternion rotation) { }
+        public void Rotate(float xAngle, float yAngle, float zAngle, Space relativeTo = Space.Self) { }
+        public void SetAsLastSibling() { }
     }
 
     public class RectTransform : Transform
     {
         public Vector2 anchorMin { get; set; }
         public Vector2 anchorMax { get; set; }
+        public Vector2 pivot { get; set; }
         public Vector2 anchoredPosition { get; set; }
         public Vector2 sizeDelta { get; set; }
         public Vector2 offsetMin { get; set; }
@@ -268,9 +305,11 @@ namespace UnityEngine
     public class Material : Object
     {
         public Color color { get; set; }
+        public int renderQueue { get; set; }
         public Material(Shader shader) { }
         public bool HasProperty(string name) => false;
         public void SetColor(string name, Color value) { }
+        public void SetFloat(string name, float value) { }
     }
 
     public class MaterialPropertyBlock
@@ -316,12 +355,24 @@ namespace UnityEngine
         public string text { get; set; }
         public float characterSize { get; set; }
         public int fontSize { get; set; }
+        public FontStyle fontStyle { get; set; }
         public TextAnchor anchor { get; set; }
+        public TextAlignment alignment { get; set; }
         public Color color { get; set; }
     }
 
+    public class Texture2D : Object
+    {
+        public static Texture2D whiteTexture => new Texture2D();
+        public int width => 4;
+        public int height => 4;
+    }
+
     public class Font : Object { }
-    public class Sprite : Object { }
+    public class Sprite : Object
+    {
+        public static Sprite Create(Texture2D texture, Rect rect, Vector2 pivot) => new Sprite();
+    }
     public class Canvas : Behaviour { public RenderMode renderMode { get; set; } }
 
     public static class Resources
@@ -338,6 +389,7 @@ namespace UnityEngine
 namespace UnityEngine.Rendering
 {
     public enum AmbientMode { Skybox, Trilight, Flat, Custom }
+    public enum BlendMode { Zero, One, DstColor, SrcColor, OneMinusDstColor, SrcAlpha, OneMinusSrcColor, DstAlpha, OneMinusDstAlpha, SrcAlphaSaturate, OneMinusSrcAlpha }
 }
 
 namespace UnityEngine.Events
@@ -382,14 +434,60 @@ namespace UnityEngine.UI
     {
         public string text { get; set; }
         public int fontSize { get; set; }
+        public FontStyle fontStyle { get; set; }
         public TextAnchor alignment { get; set; }
+        public HorizontalWrapMode horizontalOverflow { get; set; }
         public Font font { get; set; }
     }
 
-    public class Button : Behaviour
+    public class Selectable : Behaviour
     {
+        public enum Transition { None, ColorTint, SpriteSwap, Animation }
+        public Transition transition { get; set; }
         public Graphic targetGraphic { get; set; }
+        public bool interactable { get; set; } = true;
+    }
+
+    public class Button : Selectable
+    {
         public Events.UnityEvent onClick { get; } = new Events.UnityEvent();
+    }
+
+    public class ScrollRect : Behaviour
+    {
+        public bool horizontal { get; set; }
+        public bool vertical { get; set; }
+        public float scrollSensitivity { get; set; }
+        public RectTransform viewport { get; set; }
+        public RectTransform content { get; set; }
+    }
+
+    public class Mask : Behaviour
+    {
+        public bool showMaskGraphic { get; set; }
+    }
+
+    public class VerticalLayoutGroup : Behaviour
+    {
+        public RectOffset padding { get; set; }
+        public float spacing { get; set; }
+        public bool childControlWidth { get; set; }
+        public bool childControlHeight { get; set; }
+        public bool childForceExpandWidth { get; set; }
+        public bool childForceExpandHeight { get; set; }
+    }
+
+    public class ContentSizeFitter : Behaviour
+    {
+        public enum FitMode { Unconstrained, MinSize, PreferredSize }
+        public FitMode horizontalFit { get; set; }
+        public FitMode verticalFit { get; set; }
+    }
+
+    public class LayoutElement : Behaviour
+    {
+        public float minHeight { get; set; }
+        public float preferredHeight { get; set; }
     }
 
     public class CanvasScaler : Behaviour

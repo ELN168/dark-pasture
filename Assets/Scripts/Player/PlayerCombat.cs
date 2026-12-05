@@ -13,6 +13,7 @@ namespace DarkPasture
         [Header("Dependencies")]
         [SerializeField] private PlayerController playerController;
         [SerializeField] private PlayerHealth playerHealth;
+        [SerializeField] private PlayerStats playerStats;
         [SerializeField] private MultishotSystem multishotSystem;
         [SerializeField] private PoolManager poolManager;
 
@@ -46,13 +47,14 @@ namespace DarkPasture
         public int PotionCharges => currentPotionCharges;
         public int MaxPotionCharges => maxPotionCharges;
         public float MultishotCooldownNormalized => multishotSystem != null ? multishotSystem.CooldownNormalized : 0f;
-        public float DodgeCooldownNormalized => Mathf.Clamp01(dodgeCooldownRemaining / Mathf.Max(0.05f, dodgeCooldown));
+        public float DodgeCooldownNormalized => Mathf.Clamp01(dodgeCooldownRemaining / Mathf.Max(0.05f, GetEffectiveDodgeCooldown()));
         public float PotionCooldownNormalized => Mathf.Clamp01(potionCooldownRemaining / Mathf.Max(0.05f, potionCooldown));
 
         private void Awake()
         {
             if (playerController == null) playerController = GetComponent<PlayerController>();
             if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
+            if (playerStats == null) playerStats = GetComponent<PlayerStats>();
             if (multishotSystem == null) multishotSystem = GetComponent<MultishotSystem>();
             if (poolManager == null) poolManager = FindFirstObjectByType<PoolManager>();
 
@@ -123,7 +125,9 @@ namespace DarkPasture
             }
 
             Vector3 aimDir = ResolveAimDirection(preferMouseAim);
-            if (!multishotSystem.TryFire(transform.position, aimDir, normalArrowDamage, poolManager))
+            float effectiveDamage = playerStats != null ? playerStats.EffectiveArrowDamage : normalArrowDamage;
+            float effectiveCrit = playerStats != null ? playerStats.EffectiveCritChance : BalanceConfig.CritChance;
+            if (!multishotSystem.TryFire(transform.position, aimDir, effectiveDamage, poolManager, effectiveCrit))
             {
                 return false;
             }
@@ -147,7 +151,8 @@ namespace DarkPasture
             }
 
             Vector3 dodgeDir = playerController.GetMoveOrFacingDirection();
-            float burstSpeed = BalanceConfig.PlayerMoveSpeed * dodgeSpeedMultiplier;
+            float baseMoveSpeed = playerStats != null ? playerStats.EffectiveMoveSpeed : BalanceConfig.PlayerMoveSpeed;
+            float burstSpeed = baseMoveSpeed * dodgeSpeedMultiplier;
             playerController.StartDodge(dodgeDir, burstSpeed, dodgeDuration);
 
             if (playerHealth != null)
@@ -155,8 +160,28 @@ namespace DarkPasture
                 playerHealth.GrantInvulnerability(dodgeInvulnDuration);
             }
 
-            dodgeCooldownRemaining = dodgeCooldown;
+            dodgeCooldownRemaining = GetEffectiveDodgeCooldown();
             return true;
+        }
+
+        /// <summary>
+        /// Restores potion charges (from loot/boss refills) up to MaxPotionCharges.
+        /// </summary>
+        public bool AddPotionCharge(int amount = 1)
+        {
+            if (amount <= 0 || currentPotionCharges >= maxPotionCharges)
+            {
+                return false;
+            }
+
+            currentPotionCharges = Mathf.Min(maxPotionCharges, currentPotionCharges + amount);
+            return true;
+        }
+
+        private float GetEffectiveDodgeCooldown()
+        {
+            float scale = playerStats != null ? playerStats.EffectiveCooldownMultiplier : 1f;
+            return Mathf.Max(0.5f, dodgeCooldown * scale);
         }
 
         /// <summary>
@@ -214,22 +239,27 @@ namespace DarkPasture
                 return;
             }
 
+            float effectiveDamage = playerStats != null ? playerStats.EffectiveArrowDamage : normalArrowDamage;
+            float effectiveCrit = playerStats != null ? playerStats.EffectiveCritChance : BalanceConfig.CritChance;
+            float effectiveCooldown = playerStats != null ? playerStats.EffectiveAttackCooldown : normalAttackCooldown;
+
             arrow.Launch(
                 spawnPos,
                 aimDir,
                 normalArrowSpeed,
-                normalArrowDamage,
+                effectiveDamage,
                 normalArrowPierce,
                 normalArrowKnockback,
                 normalArrowLifetime,
-                poolManager);
+                poolManager,
+                effectiveCrit);
 
             if (playerController != null)
             {
                 playerController.SetAimOverride(aimDir, 0.16f);
             }
 
-            normalCooldownRemaining = Mathf.Max(0.05f, normalAttackCooldown);
+            normalCooldownRemaining = Mathf.Max(0.05f, effectiveCooldown);
         }
 
         private Vector3 ResolveAimDirection(bool preferMouseAim)

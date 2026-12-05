@@ -21,17 +21,31 @@ namespace DarkPasture
         public static bool EnableWorldTextFallback = false;
 
         /// <summary>
-        /// Applies base damage with crit roll and directional knockback to a live monster.
+        /// Applies base damage with default crit roll and directional knockback to a live monster.
         /// Returns the final damage dealt.
         /// </summary>
         public static float ApplyDamage(MonsterBase target, float baseAmount, Vector3 knockbackDir, float knockbackForce)
+        {
+            return ApplyDamage(target, baseAmount, knockbackDir, knockbackForce, BalanceConfig.CritChance);
+        }
+
+        /// <summary>
+        /// Applies base damage with a caller-specified crit chance (from PlayerStats) and directional knockback.
+        /// </summary>
+        public static float ApplyDamage(
+            MonsterBase target,
+            float baseAmount,
+            Vector3 knockbackDir,
+            float knockbackForce,
+            float critChance)
         {
             if (target == null || target.IsDead || baseAmount <= 0f)
             {
                 return 0f;
             }
 
-            bool isCrit = UnityEngine.Random.value < BalanceConfig.CritChance;
+            float effectiveCrit = Mathf.Clamp01(critChance);
+            bool isCrit = UnityEngine.Random.value < effectiveCrit;
             float finalDamage = isCrit ? baseAmount * BalanceConfig.CritMultiplier : baseAmount;
 
             Vector3 flatDir = new Vector3(knockbackDir.x, 0f, knockbackDir.z);

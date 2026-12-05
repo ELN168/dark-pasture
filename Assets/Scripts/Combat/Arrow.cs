@@ -21,6 +21,7 @@ namespace DarkPasture
         private Vector3 moveDirection;
         private float flightSpeed;
         private float baseDamage;
+        private float critChance = BalanceConfig.CritChance;
         private float knockbackForce;
         private int remainingPierce;
         private float remainingLifetime;
@@ -38,7 +39,8 @@ namespace DarkPasture
             int pierceCount,
             float knockback,
             float lifetime,
-            PoolManager pool)
+            PoolManager pool,
+            float critChanceOverride = -1f)
         {
             Vector3 flatDir = new Vector3(direction.x, 0f, direction.z);
             if (flatDir.sqrMagnitude < 0.0001f)
@@ -52,6 +54,7 @@ namespace DarkPasture
             moveDirection = flatDir;
             flightSpeed = speed;
             baseDamage = damage;
+            critChance = critChanceOverride >= 0f ? critChanceOverride : BalanceConfig.CritChance;
             knockbackForce = knockback;
             remainingPierce = Mathf.Max(1, pierceCount);
             remainingLifetime = lifetime;
@@ -69,6 +72,11 @@ namespace DarkPasture
         private void Update()
         {
             if (!isLaunched)
+            {
+                return;
+            }
+
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
             {
                 return;
             }
@@ -116,7 +124,7 @@ namespace DarkPasture
                 }
 
                 RecordHit(id);
-                DamageSystem.ApplyDamage(monster, baseDamage, moveDirection, knockbackForce);
+                DamageSystem.ApplyDamage(monster, baseDamage, moveDirection, knockbackForce, critChance);
 
                 remainingPierce--;
                 if (remainingPierce <= 0)

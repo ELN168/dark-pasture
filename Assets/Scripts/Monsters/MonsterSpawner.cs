@@ -27,11 +27,18 @@ namespace DarkPasture
         private static readonly Color ChaserColor = new Color(0.78f, 0.24f, 0.20f, 1f);
         private static readonly Color SkitterColor = new Color(0.88f, 0.72f, 0.22f, 1f);
         private static readonly Color BruteColor = new Color(0.46f, 0.20f, 0.56f, 1f);
+        private static readonly Color EliteBossColor = new Color(0.82f, 0.34f, 0.12f, 1f);
+        private static readonly Color FinalBossColor = new Color(0.56f, 0.08f, 0.16f, 1f);
+        private static readonly Color BossHornColor = new Color(0.92f, 0.84f, 0.62f, 1f);
 
         private Material sharedMonsterMaterial;
+        private Material bossHornMaterial;
         private float spawnTimer;
         private int waveIndex;
         private bool isStopped;
+        private bool midBossSpawned;
+        private bool finalBossSpawned;
+        private float nextEndlessBossTime;
 
         private void Awake()
         {
@@ -82,13 +89,31 @@ namespace DarkPasture
                 return;
             }
 
+            CheckBossTriggers();
+
             spawnTimer -= Time.deltaTime;
             if (spawnTimer <= 0f)
             {
                 SpawnWaveGroup();
                 float nextInterval = Mathf.Max(minInterval, initialInterval - waveIndex * intervalDecayPerWave);
+                int endlessTier = GameManager.Instance != null ? GameManager.Instance.EndlessTier : 0;
+                if (endlessTier > 0)
+                {
+                    nextInterval = Mathf.Max(0.85f, nextInterval * Mathf.Pow(0.92f, endlessTier));
+                }
                 spawnTimer = nextInterval;
             }
+        }
+
+        /// <summary>
+        /// Resumes wave spawning and schedules the next Apex Boss when entering Endless Mode.
+        /// </summary>
+        public void OnEndlessModeStarted(int endlessTier)
+        {
+            isStopped = false;
+            float now = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+            nextEndlessBossTime = now + BalanceConfig.EndlessBossIntervalSeconds;
+            spawnTimer = 1.5f;
         }
 
         /// <summary>
@@ -131,28 +156,143 @@ namespace DarkPasture
 
         private void SpawnWeightedVariant(Vector3 groundPos)
         {
-            float totalWeight = BalanceConfig.SpawnerWeightChaser
-                + BalanceConfig.SpawnerWeightSkitter
-                + BalanceConfig.SpawnerWeightBrute;
+            GetCurrentWaveScaling(out float hpMult, out float dmgMult, out float xpMult, out int runTier);
+
+            float wChaser = BalanceConfig.SpawnerWeightChaser;
+            float wSkitter = BalanceConfig.SpawnerWeightSkitter;
+            float wBrute = BalanceConfig.SpawnerWeightBrute + (runTier >= 3 ? 0.12f : 0f);
+            float totalWeight = wChaser + wSkitter + wBrute;
             float roll = Random.value * totalWeight;
 
-            if (roll < BalanceConfig.SpawnerWeightChaser)
+            MonsterBase spawned;
+            if (roll < wChaser)
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.ChaserScale.y * 0.5f, groundPos.z);
                 MonsterChaser monster = poolManager.Get<MonsterChaser>(pos, Quaternion.identity);
                 if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, ChaserColor);
+                spawned = monster;
             }
-            else if (roll < BalanceConfig.SpawnerWeightChaser + BalanceConfig.SpawnerWeightSkitter)
+            else if (roll < wChaser + wSkitter)
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.SkitterScale.y * 0.5f, groundPos.z);
                 MonsterSkitter monster = poolManager.Get<MonsterSkitter>(pos, Quaternion.identity);
                 if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, SkitterColor);
+                spawned = monster;
             }
             else
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.BruteScale.y * 0.5f, groundPos.z);
                 MonsterBrute monster = poolManager.Get<MonsterBrute>(pos, Quaternion.identity);
                 if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, BruteColor);
+                spawned = monster;
+            }
+
+            if (spawned != null && runTier > 1)
+            {
+                spawned.ApplyWaveScaling(hpMult, dmgMult, xpMult);
+            }
+        }
+
+        private void CheckBossTriggers()
+        {
+            if (GameManager.Instance == null || poolManager == null)
+            {
+                return;
+            }
+
+            if (MonsterBoss.ActiveBoss != null)
+            {
+                return;
+            }
+
+            float elapsed = GameManager.Instance.ElapsedTime;
+            int endlessTier = GameManager.Instance.EndlessTier;
+
+            if (endlessTier > 0)
+            {
+                if (nextEndlessBossTime > 0f && elapsed >= nextEndlessBossTime)
+                {
+                    nextEndlessBossTime = elapsed + BalanceConfig.EndlessBossIntervalSeconds;
+                    SpawnBoss(true, $"APEX THORNBACK BULL (T{endlessTier})", endlessTier);
+                }
+                return;
+            }
+
+            if (!midBossSpawned && elapsed >= BalanceConfig.MidBossTriggerSeconds)
+            {
+                midBossSpawned = true;
+                SpawnBoss(false, "THORNBACK VANGUARD", 0);
+            }
+            else if (!finalBossSpawned && elapsed >= BalanceConfig.FinalBossTriggerSeconds)
+            {
+                finalBossSpawned = true;
+                SpawnBoss(true, "THORNBACK BULL", 0);
+            }
+        }
+
+        private void SpawnBoss(bool isFinalBoss, string title, int endlessTier)
+        {
+            Vector3 anchor = PickRandomEdgeAnchor();
+            MonsterBoss boss = poolManager.Get<MonsterBoss>(anchor, Quaternion.identity);
+            if (boss == null)
+            {
+                return;
+            }
+
+            Color bossColor = isFinalBoss ? FinalBossColor : EliteBossColor;
+            boss.OnSpawned(playerTarget, playerHealth, poolManager, bossColor);
+
+            float hpMult = 1f + endlessTier * BalanceConfig.EndlessHpScalePerTier;
+            float dmgMult = 1f + endlessTier * BalanceConfig.EndlessDamageScalePerTier;
+            float xpMult = 1f + endlessTier * BalanceConfig.EndlessXpScalePerTier;
+            boss.ConfigureBoss(isFinalBoss, title, hpMult, dmgMult, xpMult);
+
+            if (GameManager.Instance != null)
+            {
+                string alert = isFinalBoss
+                    ? $"BOSS APPROACHING: {title}!"
+                    : $"ELITE APPEARED: {title}!";
+                Color alertColor = isFinalBoss
+                    ? new Color(1f, 0.32f, 0.24f, 1f)
+                    : new Color(1f, 0.72f, 0.22f, 1f);
+                GameManager.Instance.NotifyAnnouncement(alert, alertColor);
+            }
+        }
+
+        private void GetCurrentWaveScaling(out float hpMult, out float dmgMult, out float xpMult, out int runTier)
+        {
+            float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+            int endlessTier = GameManager.Instance != null ? GameManager.Instance.EndlessTier : 0;
+
+            if (endlessTier > 0)
+            {
+                runTier = 3 + endlessTier;
+                hpMult = BalanceConfig.Tier3HpMultiplier + endlessTier * BalanceConfig.EndlessHpScalePerTier;
+                dmgMult = BalanceConfig.Tier3DamageMultiplier + endlessTier * BalanceConfig.EndlessDamageScalePerTier;
+                xpMult = BalanceConfig.Tier3XpMultiplier + endlessTier * BalanceConfig.EndlessXpScalePerTier;
+                return;
+            }
+
+            if (elapsed >= BalanceConfig.Tier3StartSeconds)
+            {
+                runTier = 3;
+                hpMult = BalanceConfig.Tier3HpMultiplier;
+                dmgMult = BalanceConfig.Tier3DamageMultiplier;
+                xpMult = BalanceConfig.Tier3XpMultiplier;
+            }
+            else if (elapsed >= BalanceConfig.Tier2StartSeconds)
+            {
+                runTier = 2;
+                hpMult = BalanceConfig.Tier2HpMultiplier;
+                dmgMult = BalanceConfig.Tier2DamageMultiplier;
+                xpMult = BalanceConfig.Tier2XpMultiplier;
+            }
+            else
+            {
+                runTier = 1;
+                hpMult = 1f;
+                dmgMult = 1f;
+                xpMult = 1f;
             }
         }
 
@@ -201,6 +341,44 @@ namespace DarkPasture
                     BalanceConfig.MonsterPoolInitialPerType,
                     BalanceConfig.MonsterPoolMaxPerType);
             }
+
+            if (!poolManager.HasPool<MonsterBoss>())
+            {
+                poolManager.RegisterPool(
+                    CreateBossBox,
+                    1,
+                    2);
+            }
+        }
+
+        private MonsterBoss CreateBossBox()
+        {
+            MonsterBoss boss = CreateMonsterBox<MonsterBoss>("Monster_Boss_Thornback", BalanceConfig.FinalBossScale);
+
+            // Attach geometric gray-box horns and dorsal crest so the boss silhouette stands out clearly
+            AddBossAccentPart(boss.transform, "Horn_Left", new Vector3(-0.48f, 0.42f, 0.44f), new Vector3(0.16f, 0.16f, 0.58f), new Vector3(-18f, -24f, 0f));
+            AddBossAccentPart(boss.transform, "Horn_Right", new Vector3(0.48f, 0.42f, 0.44f), new Vector3(0.16f, 0.16f, 0.58f), new Vector3(-18f, 24f, 0f));
+            AddBossAccentPart(boss.transform, "DorsalCrest", new Vector3(0f, 0.56f, -0.06f), new Vector3(0.24f, 0.22f, 0.72f), Vector3.zero);
+            return boss;
+        }
+
+        private void AddBossAccentPart(Transform parent, string partName, Vector3 localPos, Vector3 localScale, Vector3 localEuler)
+        {
+            GameObject part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            part.name = partName;
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = localPos;
+            part.transform.localScale = localScale;
+            part.transform.localRotation = Quaternion.Euler(localEuler);
+
+            Collider col = part.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            Renderer r = part.GetComponent<Renderer>();
+            if (r != null && bossHornMaterial != null)
+            {
+                r.sharedMaterial = bossHornMaterial;
+            }
         }
 
         private T CreateMonsterBox<T>(string objectName, Vector3 boxScale) where T : MonsterBase
@@ -241,6 +419,13 @@ namespace DarkPasture
                 if (sharedMonsterMaterial.HasProperty("_BaseColor"))
                 {
                     sharedMonsterMaterial.SetColor("_BaseColor", Color.white);
+                }
+
+                bossHornMaterial = new Material(shader);
+                bossHornMaterial.color = BossHornColor;
+                if (bossHornMaterial.HasProperty("_BaseColor"))
+                {
+                    bossHornMaterial.SetColor("_BaseColor", BossHornColor);
                 }
             }
         }

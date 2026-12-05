@@ -5,7 +5,8 @@ using UnityEngine.SceneManagement;
 namespace DarkPasture
 {
     /// <summary>
-    /// Coordinates run state (Playing / GameOver), counters, and references to core scene systems.
+    /// Coordinates run state (Playing / Paused / Victory / GameOver), counters, Endless mode,
+    /// and runtime wiring of Phase 3 systems (LootManager, PlayerInventory, LevelUpFeedback).
     /// Singleton-lite without DontDestroyOnLoad so scene reloads stay clean.
     /// </summary>
     public class GameManager : MonoBehaviour
@@ -13,6 +14,8 @@ namespace DarkPasture
         public enum GameState
         {
             Playing,
+            Paused,
+            Victory,
             GameOver
         }
 
@@ -26,22 +29,29 @@ namespace DarkPasture
         [SerializeField] private MonsterSpawner spawner;
         [SerializeField] private IsometricCameraFollow cameraFollow;
         [SerializeField] private PoolManager poolManager;
+        [SerializeField] private LootManager lootManager;
+        [SerializeField] private PlayerInventory playerInventory;
 
         public GameState CurrentState { get; private set; } = GameState.Playing;
         public int KillCount { get; private set; }
         public int WaveCount { get; private set; }
         public float ElapsedTime { get; private set; }
+        public int EndlessTier { get; private set; }
+        public int BossesDefeated { get; private set; }
 
         public PlayerController PlayerController => playerController;
         public PlayerHealth PlayerHealth => playerHealth;
         public PlayerCombat PlayerCombat => playerCombat;
         public PlayerStats PlayerStats => playerStats;
+        public PlayerInventory PlayerInventory => playerInventory;
         public MonsterSpawner Spawner => spawner;
         public IsometricCameraFollow CameraFollow => cameraFollow;
         public PoolManager PoolManager => poolManager;
+        public LootManager LootManager => lootManager;
 
         public event Action<GameState> OnStateChanged;
         public event Action OnStatsChanged;
+        public event Action<string, Color> OnAnnouncement;
 
         private void Awake()
         {
@@ -53,6 +63,7 @@ namespace DarkPasture
 
             Instance = this;
             ResolveMissingReferences();
+            EnsurePhase3RuntimeSystems();
         }
 
         private void OnEnable()
@@ -82,6 +93,8 @@ namespace DarkPasture
             KillCount = 0;
             WaveCount = 0;
             ElapsedTime = 0f;
+            EndlessTier = 0;
+            BossesDefeated = 0;
             OnStateChanged?.Invoke(CurrentState);
             OnStatsChanged?.Invoke();
         }
@@ -125,6 +138,102 @@ namespace DarkPasture
         }
 
         /// <summary>
+        /// Toggles pause state for the mobile Inventory drawer without overriding Victory or GameOver.
+        /// </summary>
+        public void SetPaused(bool paused)
+        {
+            if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory)
+            {
+                return;
+            }
+
+            GameState next = paused ? GameState.Paused : GameState.Playing;
+            if (CurrentState == next)
+            {
+                return;
+            }
+
+            CurrentState = next;
+            OnStateChanged?.Invoke(CurrentState);
+        }
+
+        /// <summary>
+        /// Broadcasts a prominent banner announcement to HUD listeners.
+        /// </summary>
+        public void NotifyAnnouncement(string message, Color color)
+        {
+            if (!string.IsNullOrEmpty(message))
+            {
+                OnAnnouncement?.Invoke(message, color);
+            }
+        }
+
+        /// <summary>
+        /// Called by MonsterBoss on defeat. Triggers Victory on the core Final Boss or escalates Endless Tier.
+        /// </summary>
+        public void NotifyBossDefeated(bool isFinalBoss)
+        {
+            BossesDefeated++;
+            OnStatsChanged?.Invoke();
+
+            if (!isFinalBoss)
+            {
+                NotifyAnnouncement("VANGUARD DEFEATED! Collect your gear!", new Color(1f, 0.85f, 0.25f, 1f));
+                return;
+            }
+
+            if (EndlessTier == 0)
+            {
+                CurrentState = GameState.Victory;
+                if (spawner != null)
+                {
+                    spawner.StopSpawning();
+                }
+
+                OnStateChanged?.Invoke(CurrentState);
+            }
+            else
+            {
+                EndlessTier++;
+                NotifyAnnouncement($"APEX BULL SLAIN! Endless Tier {EndlessTier}!", new Color(1f, 0.55f, 0.18f, 1f));
+                OnStatsChanged?.Invoke();
+            }
+        }
+
+        /// <summary>
+        /// Transitions from the Victory screen into Endless Pasture mode with harder waves and recurring bosses.
+        /// </summary>
+        public void StartEndlessMode()
+        {
+            if (CurrentState != GameState.Victory)
+            {
+                return;
+            }
+
+            EndlessTier = Mathf.Max(1, EndlessTier + 1);
+            CurrentState = GameState.Playing;
+
+            if (playerHealth != null && !playerHealth.IsDead)
+            {
+                playerHealth.Heal(playerHealth.MaxHp * 0.5f);
+            }
+
+            if (playerCombat != null)
+            {
+                playerCombat.AddPotionCharge(1);
+            }
+
+            if (spawner != null)
+            {
+                spawner.OnEndlessModeStarted(EndlessTier);
+            }
+
+            OnStateChanged?.Invoke(CurrentState);
+            OnStatsChanged?.Invoke();
+            NotifyAnnouncement($"ENDLESS PASTURE — TIER {EndlessTier}!", new Color(1f, 0.52f, 0.16f, 1f));
+        }
+
+        /// <summary>
         /// Reloads the active gray-box scene for a clean restart.
         /// </summary>
         public void RestartRun()
@@ -158,6 +267,40 @@ namespace DarkPasture
             if (spawner == null) spawner = FindFirstObjectByType<MonsterSpawner>();
             if (cameraFollow == null) cameraFollow = FindFirstObjectByType<IsometricCameraFollow>();
             if (poolManager == null) poolManager = FindFirstObjectByType<PoolManager>();
+            if (lootManager == null) lootManager = FindFirstObjectByType<LootManager>();
+            if (playerInventory == null && playerController != null)
+            {
+                playerInventory = playerController.GetComponent<PlayerInventory>();
+            }
+        }
+
+        private void EnsurePhase3RuntimeSystems()
+        {
+            if (playerController != null)
+            {
+                if (playerInventory == null)
+                {
+                    playerInventory = playerController.GetComponent<PlayerInventory>()
+                        ?? playerController.gameObject.AddComponent<PlayerInventory>();
+                }
+
+                if (playerController.GetComponent<LevelUpFeedback>() == null)
+                {
+                    playerController.gameObject.AddComponent<LevelUpFeedback>();
+                }
+            }
+
+            if (lootManager == null)
+            {
+                lootManager = GetComponent<LootManager>() ?? gameObject.AddComponent<LootManager>();
+            }
+
+            lootManager.InitializeDependencies(
+                poolManager,
+                playerController != null ? playerController.transform : null,
+                playerInventory,
+                playerStats,
+                playerCombat);
         }
     }
 }

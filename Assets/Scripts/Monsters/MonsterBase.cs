@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -16,6 +17,11 @@ namespace DarkPasture
         /// Zero-allocation list of currently active, living monsters for auto-aim queries.
         /// </summary>
         public static readonly List<MonsterBase> ActiveMonsters = new List<MonsterBase>(64);
+
+        /// <summary>
+        /// Fired whenever any monster dies (used by Phase 3 LootManager).
+        /// </summary>
+        public static event Action<MonsterBase> OnMonsterDied;
 
         [Header("Base Stats")]
         [SerializeField] protected float maxHp = BalanceConfig.ChaserMaxHp;
@@ -44,6 +50,9 @@ namespace DarkPasture
 
         public bool IsDead { get; private set; }
         public float CurrentHp => currentHp;
+        public float MaxHp => Mathf.Max(1f, maxHp);
+        public float HealthNormalized => Mathf.Clamp01(currentHp / MaxHp);
+        protected Color DefaultColor => defaultColor;
 
         protected virtual void Awake()
         {
@@ -75,6 +84,33 @@ namespace DarkPasture
             {
                 ActiveMonsters.Add(this);
             }
+        }
+
+        /// <summary>
+        /// Applies Phase 3 wave/tier scaling multipliers after spawn without mutating BalanceConfig defaults.
+        /// </summary>
+        public void ApplyWaveScaling(float hpMult, float damageMult, float xpMult)
+        {
+            if (hpMult > 0f && !Mathf.Approximately(hpMult, 1f))
+            {
+                maxHp *= hpMult;
+                currentHp = maxHp;
+            }
+
+            if (damageMult > 0f && !Mathf.Approximately(damageMult, 1f))
+            {
+                contactDamage *= damageMult;
+            }
+
+            if (xpMult > 0f && !Mathf.Approximately(xpMult, 1f))
+            {
+                xpReward = Mathf.Max(1, Mathf.RoundToInt(xpReward * xpMult));
+            }
+        }
+
+        protected void ResetHpToMax()
+        {
+            currentHp = maxHp;
         }
 
         protected virtual void OnDisable()
@@ -151,7 +187,7 @@ namespace DarkPasture
                 GameManager.Instance.RegisterKill(xpReward);
             }
 
-            // TODO Phase 3: Roll loot table and spawn loot beams / gold / equipment drops here.
+            OnMonsterDied?.Invoke(this);
             ReleaseToPool();
         }
 
@@ -226,7 +262,7 @@ namespace DarkPasture
             }
         }
 
-        private void SetTint(Color color)
+        protected void SetTint(Color color)
         {
             if (cachedRenderer == null)
             {

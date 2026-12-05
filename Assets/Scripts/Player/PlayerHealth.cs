@@ -92,5 +92,34 @@ namespace DarkPasture
             OnHealthChanged?.Invoke(currentHp, MaxHp);
             return true;
         }
+
+        /// <summary>
+        /// Updates maximum HP (from level growth or equipped gear), optionally granting the positive HP delta.
+        /// </summary>
+        public void SetMaxHp(float newMaxHp, bool healIncrease)
+        {
+            float clampedMax = Mathf.Max(1f, newMaxHp);
+            float previousMax = MaxHp;
+            if (Mathf.Approximately(previousMax, clampedMax))
+            {
+                return;
+            }
+
+            maxHp = clampedMax;
+            if (!IsDead)
+            {
+                float delta = clampedMax - previousMax;
+                if (healIncrease && delta > 0f)
+                {
+                    currentHp = Mathf.Min(clampedMax, currentHp + delta);
+                }
+                else
+                {
+                    currentHp = Mathf.Min(clampedMax, currentHp);
+                }
+            }
+
+            OnHealthChanged?.Invoke(currentHp, MaxHp);
+        }
     }
 }
