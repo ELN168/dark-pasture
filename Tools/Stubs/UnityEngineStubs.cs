@@ -513,6 +513,59 @@ namespace UnityEditor
     {
         public static EditorBuildSettingsScene[] scenes { get; set; } = new EditorBuildSettingsScene[0];
     }
+
+    public enum BuildTarget
+    {
+        StandaloneWindows64,
+        StandaloneOSX,
+        StandaloneLinux64,
+        Android,
+        iOS,
+        WebGL,
+        NoTarget
+    }
+
+    [System.Flags]
+    public enum BuildOptions
+    {
+        None = 0,
+        Development = 1,
+        AutoRunPlayer = 2
+    }
+
+    public class BuildPlayerOptions
+    {
+        public string[] scenes { get; set; }
+        public string locationPathName { get; set; }
+        public BuildTarget target { get; set; }
+        public BuildOptions options { get; set; }
+    }
+
+    public static class BuildPipeline
+    {
+        public static UnityEditor.Build.Reporting.BuildReport BuildPlayer(BuildPlayerOptions buildPlayerOptions) => new UnityEditor.Build.Reporting.BuildReport();
+    }
+}
+
+namespace UnityEditor.Build.Reporting
+{
+    public enum BuildResult
+    {
+        Unknown,
+        Succeeded,
+        Failed,
+        Cancelled
+    }
+
+    public class BuildSummary
+    {
+        public BuildResult result { get; set; } = BuildResult.Succeeded;
+    }
+
+    public class BuildReport
+    {
+        public BuildSummary summary { get; set; } = new BuildSummary();
+    }
 }
 
 namespace UnityEditor.SceneManagement
