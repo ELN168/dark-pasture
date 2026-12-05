@@ -24,6 +24,12 @@ namespace DarkPasture
         [SerializeField] private float groupScatterRadius = BalanceConfig.SpawnerGroupScatterRadius;
         [SerializeField] private float edgeInset = BalanceConfig.SpawnerEdgeInset;
 
+        [Header("3D Prefabs (Optional)")]
+        [SerializeField] private MonsterChaser chaserPrefab;
+        [SerializeField] private MonsterSkitter skitterPrefab;
+        [SerializeField] private MonsterBrute brutePrefab;
+        [SerializeField] private MonsterBoss bossPrefab;
+
         private static readonly Color ChaserColor = new Color(0.78f, 0.24f, 0.20f, 1f);
         private static readonly Color SkitterColor = new Color(0.88f, 0.72f, 0.22f, 1f);
         private static readonly Color BruteColor = new Color(0.46f, 0.20f, 0.56f, 1f);
@@ -141,6 +147,8 @@ namespace DarkPasture
                 GameManager.Instance.RegisterWaveSpawned(waveIndex);
             }
 
+            AudioManager.PlayWaveHorn(false);
+
             for (int i = 0; i < groupCount; i++)
             {
                 Vector2 offset2D = Random.insideUnitCircle * groupScatterRadius;
@@ -169,21 +177,24 @@ namespace DarkPasture
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.ChaserScale.y * 0.5f, groundPos.z);
                 MonsterChaser monster = poolManager.Get<MonsterChaser>(pos, Quaternion.identity);
-                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, ChaserColor);
+                Color tint = chaserPrefab != null ? Color.white : ChaserColor;
+                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, tint);
                 spawned = monster;
             }
             else if (roll < wChaser + wSkitter)
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.SkitterScale.y * 0.5f, groundPos.z);
                 MonsterSkitter monster = poolManager.Get<MonsterSkitter>(pos, Quaternion.identity);
-                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, SkitterColor);
+                Color tint = skitterPrefab != null ? Color.white : SkitterColor;
+                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, tint);
                 spawned = monster;
             }
             else
             {
                 Vector3 pos = new Vector3(groundPos.x, BalanceConfig.BruteScale.y * 0.5f, groundPos.z);
                 MonsterBrute monster = poolManager.Get<MonsterBrute>(pos, Quaternion.identity);
-                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, BruteColor);
+                Color tint = brutePrefab != null ? Color.white : BruteColor;
+                if (monster != null) monster.OnSpawned(playerTarget, playerHealth, poolManager, tint);
                 spawned = monster;
             }
 
@@ -239,7 +250,9 @@ namespace DarkPasture
                 return;
             }
 
-            Color bossColor = isFinalBoss ? FinalBossColor : EliteBossColor;
+            Color bossColor = bossPrefab != null
+                ? (isFinalBoss ? new Color(1f, 0.72f, 0.72f, 1f) : new Color(1f, 0.88f, 0.76f, 1f))
+                : (isFinalBoss ? FinalBossColor : EliteBossColor);
             boss.OnSpawned(playerTarget, playerHealth, poolManager, bossColor);
 
             float hpMult = 1f + endlessTier * BalanceConfig.EndlessHpScalePerTier;
@@ -321,7 +334,9 @@ namespace DarkPasture
             if (!poolManager.HasPool<MonsterChaser>())
             {
                 poolManager.RegisterPool(
-                    () => CreateMonsterBox<MonsterChaser>("Monster_Chaser", BalanceConfig.ChaserScale),
+                    () => chaserPrefab != null
+                        ? Instantiate(chaserPrefab)
+                        : CreateMonsterBox<MonsterChaser>("Monster_Chaser", BalanceConfig.ChaserScale),
                     BalanceConfig.MonsterPoolInitialPerType,
                     BalanceConfig.MonsterPoolMaxPerType);
             }
@@ -329,7 +344,9 @@ namespace DarkPasture
             if (!poolManager.HasPool<MonsterSkitter>())
             {
                 poolManager.RegisterPool(
-                    () => CreateMonsterBox<MonsterSkitter>("Monster_Skitter", BalanceConfig.SkitterScale),
+                    () => skitterPrefab != null
+                        ? Instantiate(skitterPrefab)
+                        : CreateMonsterBox<MonsterSkitter>("Monster_Skitter", BalanceConfig.SkitterScale),
                     BalanceConfig.MonsterPoolInitialPerType,
                     BalanceConfig.MonsterPoolMaxPerType);
             }
@@ -337,7 +354,9 @@ namespace DarkPasture
             if (!poolManager.HasPool<MonsterBrute>())
             {
                 poolManager.RegisterPool(
-                    () => CreateMonsterBox<MonsterBrute>("Monster_Brute", BalanceConfig.BruteScale),
+                    () => brutePrefab != null
+                        ? Instantiate(brutePrefab)
+                        : CreateMonsterBox<MonsterBrute>("Monster_Brute", BalanceConfig.BruteScale),
                     BalanceConfig.MonsterPoolInitialPerType,
                     BalanceConfig.MonsterPoolMaxPerType);
             }
@@ -345,7 +364,7 @@ namespace DarkPasture
             if (!poolManager.HasPool<MonsterBoss>())
             {
                 poolManager.RegisterPool(
-                    CreateBossBox,
+                    () => bossPrefab != null ? Instantiate(bossPrefab) : CreateBossBox(),
                     1,
                     2);
             }
@@ -419,6 +438,11 @@ namespace DarkPasture
                 if (sharedMonsterMaterial.HasProperty("_BaseColor"))
                 {
                     sharedMonsterMaterial.SetColor("_BaseColor", Color.white);
+                }
+                if (sharedMonsterMaterial.HasProperty("_EmissionColor"))
+                {
+                    sharedMonsterMaterial.EnableKeyword("_EMISSION");
+                    sharedMonsterMaterial.SetColor("_EmissionColor", Color.black);
                 }
 
                 bossHornMaterial = new Material(shader);

@@ -18,6 +18,7 @@ namespace DarkPasture
         private readonly int[] hitInstanceIds = new int[MaxTrackedHits];
 
         private PoolManager poolManager;
+        private ArrowTrailVfx trailVfx;
         private Vector3 moveDirection;
         private float flightSpeed;
         private float baseDamage;
@@ -27,6 +28,11 @@ namespace DarkPasture
         private float remainingLifetime;
         private int hitCount;
         private bool isLaunched;
+
+        private void Awake()
+        {
+            EnsureTrailVfx();
+        }
 
         /// <summary>
         /// Initializes and fires this pooled arrow along a flat XZ straight-line path.
@@ -61,12 +67,30 @@ namespace DarkPasture
             poolManager = pool;
             hitCount = 0;
             isLaunched = true;
+
+            EnsureTrailVfx();
+            if (trailVfx != null)
+            {
+                trailVfx.OnArrowLaunched();
+            }
         }
 
         private void OnDisable()
         {
             isLaunched = false;
             hitCount = 0;
+            if (trailVfx != null)
+            {
+                trailVfx.OnArrowReleased();
+            }
+        }
+
+        private void EnsureTrailVfx()
+        {
+            if (trailVfx == null)
+            {
+                trailVfx = GetComponent<ArrowTrailVfx>() ?? gameObject.AddComponent<ArrowTrailVfx>();
+            }
         }
 
         private void Update()
@@ -124,7 +148,11 @@ namespace DarkPasture
                 }
 
                 RecordHit(id);
-                DamageSystem.ApplyDamage(monster, baseDamage, moveDirection, knockbackForce, critChance);
+                float dealt = DamageSystem.ApplyDamage(monster, baseDamage, moveDirection, knockbackForce, critChance);
+                if (dealt > 0f)
+                {
+                    AudioManager.PlayArrowHit();
+                }
 
                 remainingPierce--;
                 if (remainingPierce <= 0)

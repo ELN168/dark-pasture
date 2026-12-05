@@ -1,0 +1,151 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DarkPasture
+{
+    /// <summary>
+    /// Shared lightweight materials and procedural soft-dot texture for mobile VFX.
+    /// Avoids per-instance Material clones and resolves URP or Built-in shaders gracefully.
+    /// </summary>
+    public static class VfxShaders
+    {
+        private static Material sharedTrailMaterial;
+        private static Material sharedParticleMaterial;
+        private static Texture2D sharedSoftCircleTexture;
+
+        public static Texture2D GetSoftCircleTexture()
+        {
+            if (sharedSoftCircleTexture != null)
+            {
+                return sharedSoftCircleTexture;
+            }
+
+            const int size = 32;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false)
+            {
+                name = "VFX_SoftCircle",
+                wrapMode = TextureWrapMode.Clamp,
+                filterMode = FilterMode.Bilinear
+            };
+
+            float half = (size - 1) * 0.5f;
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x - half) / half;
+                    float dy = (y - half) / half;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float alpha = Mathf.Clamp01(1f - dist);
+                    alpha = alpha * alpha;
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, alpha);
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply(false, true);
+            sharedSoftCircleTexture = tex;
+            return sharedSoftCircleTexture;
+        }
+
+        public static Material GetTrailMaterial()
+        {
+            if (sharedTrailMaterial != null)
+            {
+                return sharedTrailMaterial;
+            }
+
+            Shader shader = FindParticleOrUnlitShader();
+            if (shader == null)
+            {
+                return null;
+            }
+
+            var mat = new Material(shader) { name = "VFX_ArrowTrailMat" };
+            ConfigureAlphaBlended(mat, additive: true);
+            sharedTrailMaterial = mat;
+            return sharedTrailMaterial;
+        }
+
+        public static Material GetParticleMaterial()
+        {
+            if (sharedParticleMaterial != null)
+            {
+                return sharedParticleMaterial;
+            }
+
+            Shader shader = FindParticleOrUnlitShader();
+            if (shader == null)
+            {
+                return null;
+            }
+
+            var mat = new Material(shader) { name = "VFX_ParticleBurstMat" };
+            Texture2D softTex = GetSoftCircleTexture();
+            if (mat.HasProperty("_BaseMap"))
+            {
+                mat.SetTexture("_BaseMap", softTex);
+            }
+
+            if (mat.HasProperty("_MainTex"))
+            {
+                mat.SetTexture("_MainTex", softTex);
+            }
+
+            ConfigureAlphaBlended(mat, additive: false);
+            sharedParticleMaterial = mat;
+            return sharedParticleMaterial;
+        }
+
+        private static Shader FindParticleOrUnlitShader()
+        {
+            return Shader.Find("Universal Render Pipeline/Particles/Unlit")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Particles/Standard Unlit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Transparent")
+                ?? Shader.Find("Standard");
+        }
+
+        private static void ConfigureAlphaBlended(Material mat, bool additive)
+        {
+            if (mat.HasProperty("_BaseColor"))
+            {
+                mat.SetColor("_BaseColor", Color.white);
+            }
+
+            if (mat.HasProperty("_Color"))
+            {
+                mat.SetColor("_Color", Color.white);
+            }
+
+            if (mat.HasProperty("_Surface"))
+            {
+                mat.SetFloat("_Surface", 1f); // Transparent in URP
+            }
+
+            if (mat.HasProperty("_Blend"))
+            {
+                mat.SetFloat("_Blend", additive ? 2f : 0f);
+            }
+
+            if (mat.HasProperty("_SrcBlend"))
+            {
+                mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            }
+
+            if (mat.HasProperty("_DstBlend"))
+            {
+                mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+            }
+
+            if (mat.HasProperty("_ZWrite"))
+            {
+                mat.SetFloat("_ZWrite", 0f);
+            }
+
+            mat.renderQueue = 3000;
+        }
+    }
+}

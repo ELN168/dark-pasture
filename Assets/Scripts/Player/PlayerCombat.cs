@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -36,6 +37,14 @@ namespace DarkPasture
         [SerializeField] private int maxPotionCharges = BalanceConfig.PotionMaxCharges;
         [SerializeField] private float potionHealAmount = BalanceConfig.PotionHealAmount;
         [SerializeField] private float potionCooldown = BalanceConfig.PotionCooldown;
+
+        [Header("Visual Prefabs")]
+        [SerializeField] private Arrow arrowPrefab;
+
+        public event Action OnNormalShot;
+        public event Action OnMultishot;
+        public event Action OnDodge;
+        public event Action OnPotionUsed;
 
         private float normalCooldownRemaining;
         private float dodgeCooldownRemaining;
@@ -132,6 +141,9 @@ namespace DarkPasture
                 return false;
             }
 
+            AudioManager.PlayBowShoot(0.88f);
+            OnMultishot?.Invoke();
+
             if (playerController != null)
             {
                 playerController.SetAimOverride(aimDir, 0.18f);
@@ -161,6 +173,7 @@ namespace DarkPasture
             }
 
             dodgeCooldownRemaining = GetEffectiveDodgeCooldown();
+            OnDodge?.Invoke();
             return true;
         }
 
@@ -201,6 +214,8 @@ namespace DarkPasture
 
             currentPotionCharges--;
             potionCooldownRemaining = potionCooldown;
+            AudioManager.PlayPotionDrink();
+            OnPotionUsed?.Invoke();
             return true;
         }
 
@@ -253,6 +268,9 @@ namespace DarkPasture
                 normalArrowLifetime,
                 poolManager,
                 effectiveCrit);
+
+            AudioManager.PlayBowShoot();
+            OnNormalShot?.Invoke();
 
             if (playerController != null)
             {
@@ -366,6 +384,11 @@ namespace DarkPasture
 
         private Arrow CreateArrowInstance()
         {
+            if (arrowPrefab != null)
+            {
+                return Instantiate(arrowPrefab);
+            }
+
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = "ArrowProjectile";
             go.transform.localScale = new Vector3(0.14f, 0.14f, 0.85f);

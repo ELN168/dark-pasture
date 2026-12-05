@@ -106,12 +106,18 @@ namespace DarkPasture
 
         protected override void Update()
         {
-            if (IsDead)
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
             {
                 return;
             }
 
-            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
+            if (IsDissolving)
+            {
+                StepDeathDissolve(Time.deltaTime);
+                return;
+            }
+
+            if (IsDead)
             {
                 return;
             }

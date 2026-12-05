@@ -67,6 +67,7 @@ namespace DarkPasture
 
             currentHp = Mathf.Max(0f, currentHp - amount);
             invulnRemaining = Mathf.Max(invulnRemaining, hitInvulnDuration);
+            AudioManager.PlayPlayerHurt();
             OnHealthChanged?.Invoke(currentHp, MaxHp);
 
             if (currentHp <= 0f)

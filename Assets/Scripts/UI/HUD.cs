@@ -47,8 +47,12 @@ namespace DarkPasture
         private GameObject victoryPanel;
         private Text victorySummaryText;
 
+        private Image muteButtonBg;
+        private Text muteButtonLabel;
+
         private GameManager subscribedGameManager;
         private LootManager subscribedLootManager;
+        private AudioManager subscribedAudioManager;
         private int lastShownSeconds = -1;
         private int lastPotionCharges = -1;
 
@@ -112,6 +116,13 @@ namespace DarkPasture
                 subscribedLootManager.OnLootToast += ShowBanner;
             }
 
+            subscribedAudioManager = AudioManager.EnsureInstance();
+            if (subscribedAudioManager != null)
+            {
+                subscribedAudioManager.OnMuteChanged += HandleMuteChanged;
+                HandleMuteChanged(subscribedAudioManager.IsMuted);
+            }
+
             if (playerHealth != null)
             {
                 HandleHealthChanged(playerHealth.CurrentHp, playerHealth.MaxHp);
@@ -161,6 +172,12 @@ namespace DarkPasture
             {
                 subscribedLootManager.OnLootToast -= ShowBanner;
                 subscribedLootManager = null;
+            }
+
+            if (subscribedAudioManager != null)
+            {
+                subscribedAudioManager.OnMuteChanged -= HandleMuteChanged;
+                subscribedAudioManager = null;
             }
         }
 
@@ -414,6 +431,23 @@ namespace DarkPasture
                 ? hpFillImage.sprite
                 : Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height), new Vector2(0.5f, 0.5f));
 
+            // --- Compact Top-Right Audio Mute Toggle (aligned beside GEAR button, follows persisted mute setting) ---
+            var muteGo = new GameObject("Btn_AudioMute");
+            RectTransform muteBtnRect = muteGo.AddComponent<RectTransform>();
+            muteBtnRect.SetParent(canvasTransform, false);
+            muteBtnRect.anchorMin = new Vector2(1f, 1f);
+            muteBtnRect.anchorMax = new Vector2(1f, 1f);
+            muteBtnRect.anchoredPosition = new Vector2(-346f, -245f);
+            muteBtnRect.sizeDelta = new Vector2(144f, 60f);
+            muteButtonBg = muteGo.AddComponent<Image>();
+            muteButtonBg.color = new Color(0.14f, 0.22f, 0.30f, 0.92f);
+            Button muteBtn = muteGo.AddComponent<Button>();
+            muteBtn.targetGraphic = muteButtonBg;
+            muteBtn.onClick.AddListener(OnMuteToggleClicked);
+            muteButtonLabel = CreateAnchoredText("MuteBtnLabel", muteBtnRect,
+                Vector2.zero, Vector2.one, "AUDIO ON", 22, TextAnchor.MiddleCenter, Color.white);
+            muteButtonLabel.fontStyle = FontStyle.Bold;
+
             // --- XP Progress Bar tucked cleanly below PotionHudText & GEAR button ---
             RectTransform xpBg = CreateAnchoredPanel("XPBarBg", canvasTransform,
                 new Vector2(0f, 1f), new Vector2(1f, 1f),
@@ -584,8 +618,29 @@ namespace DarkPasture
             return txt;
         }
 
+        private void HandleMuteChanged(bool isMuted)
+        {
+            if (muteButtonLabel != null)
+            {
+                muteButtonLabel.text = isMuted ? "MUTED" : "AUDIO ON";
+            }
+
+            if (muteButtonBg != null)
+            {
+                muteButtonBg.color = isMuted
+                    ? new Color(0.45f, 0.18f, 0.20f, 0.92f)
+                    : new Color(0.14f, 0.22f, 0.30f, 0.92f);
+            }
+        }
+
+        private static void OnMuteToggleClicked()
+        {
+            AudioManager.EnsureInstance().ToggleMute();
+        }
+
         private static void OnRestartClicked()
         {
+            AudioManager.PlayUiClick();
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.RestartRun();
@@ -594,6 +649,7 @@ namespace DarkPasture
 
         private static void OnEndlessClicked()
         {
+            AudioManager.PlayUiClick();
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.StartEndlessMode();

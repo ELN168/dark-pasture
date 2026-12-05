@@ -84,6 +84,7 @@ namespace DarkPasture
                 }
             }
 
+            bool changed = isOpen != open;
             isOpen = open;
             if (drawerBackdrop != null)
             {
@@ -93,6 +94,11 @@ namespace DarkPasture
             if (GameManager.Instance != null)
             {
                 GameManager.Instance.SetPaused(isOpen);
+            }
+
+            if (changed)
+            {
+                AudioManager.PlayUiClick();
             }
 
             if (isOpen)
@@ -559,25 +565,25 @@ namespace DarkPasture
 
         private void OnEquipClicked(int bagIndex)
         {
-            if (playerInventory != null)
+            if (playerInventory != null && playerInventory.EquipFromBag(bagIndex))
             {
-                playerInventory.EquipFromBag(bagIndex);
+                AudioManager.PlayUiClick();
             }
         }
 
         private void OnUnequipClicked(EquipmentSlot slot)
         {
-            if (playerInventory != null)
+            if (playerInventory != null && playerInventory.UnequipSlot(slot))
             {
-                playerInventory.UnequipSlot(slot);
+                AudioManager.PlayUiClick();
             }
         }
 
         private void OnDiscardClicked(int bagIndex)
         {
-            if (playerInventory != null)
+            if (playerInventory != null && playerInventory.DiscardFromBag(bagIndex))
             {
-                playerInventory.DiscardFromBag(bagIndex);
+                AudioManager.PlayUiClick();
             }
         }
 

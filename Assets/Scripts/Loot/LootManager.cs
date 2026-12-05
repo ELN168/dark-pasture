@@ -193,6 +193,7 @@ namespace DarkPasture
                     BestRarityFound = item.Rarity;
                 }
 
+                AudioManager.PlayLootPickup();
                 OnItemCollected?.Invoke(item);
                 string tag = LootItem.GetRarityLabel(item.Rarity);
                 OnLootToast?.Invoke($"Looted [{tag}] {item.DisplayName}", LootItem.GetRarityColor(item.Rarity));

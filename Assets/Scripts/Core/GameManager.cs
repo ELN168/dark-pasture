@@ -95,6 +95,8 @@ namespace DarkPasture
             ElapsedTime = 0f;
             EndlessTier = 0;
             BossesDefeated = 0;
+            AudioManager.EnsureInstance().EnsureBgmPlaying();
+            VfxManager.EnsureInstance();
             OnStateChanged?.Invoke(CurrentState);
             OnStatsChanged?.Invoke();
         }
