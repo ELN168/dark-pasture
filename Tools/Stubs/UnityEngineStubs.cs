@@ -561,6 +561,8 @@ namespace UnityEditor
 
     public enum UIOrientation { Portrait, PortraitUpsideDown, LandscapeRight, LandscapeLeft, AutoRotation }
 
+    public enum WebGLCompressionFormat { Disabled, Gzip, Brotli }
+
     public static class PlayerSettings
     {
         public static string companyName { get; set; }
@@ -570,6 +572,11 @@ namespace UnityEditor
         public static bool allowedAutorotateToPortraitUpsideDown { get; set; }
         public static bool allowedAutorotateToLandscapeLeft { get; set; }
         public static bool allowedAutorotateToLandscapeRight { get; set; }
+
+        public static class WebGL
+        {
+            public static WebGLCompressionFormat compressionFormat { get; set; }
+        }
     }
 
     public class SerializedProperty

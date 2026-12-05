@@ -15,8 +15,12 @@ namespace DarkPasture.Editor
     {
         public static void BuildWebGL()
         {
-            // Generate Assets/Scenes/Main.unity from code + register it in Build Settings.
+            // Generate Assets/Prefabs + Assets/Scenes/Main.unity from code + register it in Build Settings.
             BootstrapGrayBox.BuildGrayBoxScene();
+
+            // GitHub Pages does not serve .gz files with Content-Encoding: gzip, causing browsers to fail
+            // with "Unable to parse Build/WebGL.framework.js.gz"; disable WebGL compression so static hosts serve raw assets.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
 
             string[] scenes = { "Assets/Scenes/Main.unity" };
             string outputPath = "build/WebGL";

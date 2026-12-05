@@ -30,6 +30,7 @@ namespace DarkPasture
 
         public bool IsDodging => dodgeRemaining > 0f;
         public Vector3 FacingDirection => transform.forward;
+        public float NormalizedMoveSpeed { get; private set; }
 
         private void Awake()
         {
@@ -48,11 +49,13 @@ namespace DarkPasture
         {
             if (playerHealth != null && playerHealth.IsDead)
             {
+                NormalizedMoveSpeed = 0f;
                 return;
             }
 
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
             {
+                NormalizedMoveSpeed = 0f;
                 return;
             }
 
@@ -63,6 +66,10 @@ namespace DarkPasture
             }
 
             Vector3 desiredMove = ComputeDesiredHorizontalVelocity(dt);
+            float effectiveSpeed = playerStats != null ? playerStats.EffectiveMoveSpeed : moveSpeed;
+            float horizSpeed = new Vector2(desiredMove.x, desiredMove.z).magnitude;
+            NormalizedMoveSpeed = Mathf.Clamp01(horizSpeed / Mathf.Max(0.1f, effectiveSpeed));
+
             ApplyVerticalGravity(dt);
             desiredMove.y = verticalVelocity;
 

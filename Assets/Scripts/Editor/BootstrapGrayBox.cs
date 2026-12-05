@@ -32,10 +32,12 @@ namespace DarkPasture.Editor
             Material wallMat = CreateOrUpdateMaterial("WallMat", new Color(0.28f, 0.30f, 0.32f, 1f));
             Material playerMat = CreateOrUpdateMaterial("PlayerMat", new Color(0.22f, 0.78f, 0.34f, 1f));
 
-            BuildLighting();
-            BuildArena(groundMat, wallMat);
+            CharacterAssetBundle assets = CharacterAssetBuilder.BuildAll();
 
-            GameObject playerGo = BuildPlayer(playerMat, out PlayerController playerController,
+            BuildLighting();
+            BuildArena(groundMat, wallMat, assets);
+
+            GameObject playerGo = BuildPlayer(playerMat, assets, out PlayerController playerController,
                 out PlayerHealth playerHealth, out PlayerCombat playerCombat, out PlayerStats playerStats);
 
             GameObject systemsGo = new GameObject("GameSystems");
@@ -53,9 +55,17 @@ namespace DarkPasture.Editor
             WireComponentReference(playerCombat, "playerController", playerController);
             WireComponentReference(playerCombat, "playerHealth", playerHealth);
             WireComponentReference(playerCombat, "poolManager", poolManager);
+            WireComponentReference(playerCombat, "arrowPrefab", assets != null ? assets.ArrowPrefab : null);
             WireComponentReference(spawner, "playerTarget", playerGo.transform);
             WireComponentReference(spawner, "playerHealth", playerHealth);
             WireComponentReference(spawner, "poolManager", poolManager);
+            if (assets != null)
+            {
+                WireComponentReference(spawner, "chaserPrefab", assets.ChaserPrefab);
+                WireComponentReference(spawner, "skitterPrefab", assets.SkitterPrefab);
+                WireComponentReference(spawner, "brutePrefab", assets.BrutePrefab);
+                WireComponentReference(spawner, "bossPrefab", assets.BossPrefab);
+            }
 
             SerializedObject gmSo = new SerializedObject(gameManager);
             gmSo.FindProperty("playerController").objectReferenceValue = playerController;
@@ -100,7 +110,7 @@ namespace DarkPasture.Editor
             lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
         }
 
-        private static void BuildArena(Material groundMat, Material wallMat)
+        private static void BuildArena(Material groundMat, Material wallMat, CharacterAssetBundle assets)
         {
             var arenaRoot = new GameObject("Arena");
 
@@ -117,25 +127,32 @@ namespace DarkPasture.Editor
             float wallThick = BalanceConfig.WallThickness;
             float halfW = BalanceConfig.MapHalfWidth + wallThick * 0.5f;
             float halfD = BalanceConfig.MapHalfDepth + wallThick * 0.5f;
+            bool hideWallMeshes = assets != null;
 
             CreateWall(arenaRoot.transform, "Wall_North",
                 new Vector3(0f, wallHeight * 0.5f, halfD),
-                new Vector3(width + wallThick * 2f, wallHeight, wallThick), wallMat);
+                new Vector3(width + wallThick * 2f, wallHeight, wallThick), wallMat, hideWallMeshes);
 
             CreateWall(arenaRoot.transform, "Wall_South",
                 new Vector3(0f, wallHeight * 0.5f, -halfD),
-                new Vector3(width + wallThick * 2f, wallHeight, wallThick), wallMat);
+                new Vector3(width + wallThick * 2f, wallHeight, wallThick), wallMat, hideWallMeshes);
 
             CreateWall(arenaRoot.transform, "Wall_East",
                 new Vector3(halfW, wallHeight * 0.5f, 0f),
-                new Vector3(wallThick, wallHeight, depth), wallMat);
+                new Vector3(wallThick, wallHeight, depth), wallMat, hideWallMeshes);
 
             CreateWall(arenaRoot.transform, "Wall_West",
                 new Vector3(-halfW, wallHeight * 0.5f, 0f),
-                new Vector3(wallThick, wallHeight, depth), wallMat);
+                new Vector3(wallThick, wallHeight, depth), wallMat, hideWallMeshes);
+
+            if (assets != null)
+            {
+                CharacterAssetBuilder.BuildPerimeterEnvironment(arenaRoot.transform, assets);
+            }
         }
 
-        private static void CreateWall(Transform parent, string wallName, Vector3 pos, Vector3 scale, Material mat)
+        private static void CreateWall(
+            Transform parent, string wallName, Vector3 pos, Vector3 scale, Material mat, bool hideRenderer)
         {
             GameObject wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
             wall.name = wallName;
@@ -143,10 +160,16 @@ namespace DarkPasture.Editor
             wall.transform.position = pos;
             wall.transform.localScale = scale;
             AssignMaterial(wall, mat);
+            if (hideRenderer)
+            {
+                MeshRenderer mr = wall.GetComponent<MeshRenderer>();
+                if (mr != null) mr.enabled = false;
+            }
         }
 
         private static GameObject BuildPlayer(
             Material playerMat,
+            CharacterAssetBundle assets,
             out PlayerController controller,
             out PlayerHealth health,
             out PlayerCombat combat,
@@ -176,6 +199,10 @@ namespace DarkPasture.Editor
             combat = player.AddComponent<PlayerCombat>();
 
             WireComponentReference(combat, "multishotSystem", multishot);
+            if (assets != null)
+            {
+                CharacterAssetBuilder.AttachRangerVisual(player, assets);
+            }
             return player;
         }
 
