@@ -138,7 +138,28 @@ namespace DarkPasture
                 return;
             }
 
-            int groupCount = Mathf.Min(availableSlots, Random.Range(minGroupSize, maxGroupSize + 1));
+            float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+            int endlessTier = GameManager.Instance != null ? GameManager.Instance.EndlessTier : 0;
+            bool isEarlyPhase = endlessTier == 0 && elapsed < BalanceConfig.EarlyWaveDurationSeconds;
+
+            int minCount = minGroupSize;
+            int maxCount = maxGroupSize;
+            if (isEarlyPhase)
+            {
+                if (waveIndex < 3)
+                {
+                    minCount = BalanceConfig.EarlyWaveMinGroupSize;
+                    maxCount = BalanceConfig.EarlyWaveMaxGroupSize;
+                }
+                else
+                {
+                    float ramp = Mathf.Clamp01(elapsed / BalanceConfig.EarlyWaveDurationSeconds);
+                    minCount = Mathf.RoundToInt(Mathf.Lerp(BalanceConfig.EarlyWaveMinGroupSize, minGroupSize, ramp));
+                    maxCount = Mathf.RoundToInt(Mathf.Lerp(BalanceConfig.EarlyWaveMaxGroupSize, maxGroupSize, ramp));
+                }
+            }
+
+            int groupCount = Mathf.Min(availableSlots, Random.Range(minCount, maxCount + 1));
             Vector3 anchor = PickRandomEdgeAnchor();
 
             waveIndex++;
@@ -165,10 +186,14 @@ namespace DarkPasture
         private void SpawnWeightedVariant(Vector3 groundPos)
         {
             GetCurrentWaveScaling(out float hpMult, out float dmgMult, out float xpMult, out int runTier);
+            float elapsed = GameManager.Instance != null ? GameManager.Instance.ElapsedTime : 0f;
+            bool isEarlyPhase = runTier == 1 && elapsed < BalanceConfig.EarlyWaveDurationSeconds;
 
             float wChaser = BalanceConfig.SpawnerWeightChaser;
             float wSkitter = BalanceConfig.SpawnerWeightSkitter;
-            float wBrute = BalanceConfig.SpawnerWeightBrute + (runTier >= 3 ? 0.12f : 0f);
+            float wBrute = isEarlyPhase
+                ? (waveIndex <= 2 ? 0f : 0.10f)
+                : (BalanceConfig.SpawnerWeightBrute + (runTier >= 3 ? 0.12f : 0f));
             float totalWeight = wChaser + wSkitter + wBrute;
             float roll = Random.value * totalWeight;
 
@@ -198,9 +223,19 @@ namespace DarkPasture
                 spawned = monster;
             }
 
-            if (spawned != null && runTier > 1)
+            if (spawned != null)
             {
-                spawned.ApplyWaveScaling(hpMult, dmgMult, xpMult);
+                if (isEarlyPhase)
+                {
+                    float earlyT = Mathf.Clamp01(elapsed / BalanceConfig.EarlyWaveDurationSeconds);
+                    float earlyHp = Mathf.Lerp(BalanceConfig.EarlyWaveHpMultiplier, 1f, earlyT);
+                    float earlyDmg = Mathf.Lerp(BalanceConfig.EarlyWaveDamageMultiplier, 1f, earlyT);
+                    spawned.ApplyWaveScaling(earlyHp, earlyDmg, 1f);
+                }
+                else if (runTier > 1)
+                {
+                    spawned.ApplyWaveScaling(hpMult, dmgMult, xpMult);
+                }
             }
         }
 
@@ -313,8 +348,42 @@ namespace DarkPasture
         {
             float edgeX = Mathf.Max(2f, BalanceConfig.MapHalfWidth - edgeInset);
             float edgeZ = Mathf.Max(2f, BalanceConfig.MapHalfDepth - edgeInset);
-            int side = Random.Range(0, 4);
+            float minSqrDist = BalanceConfig.MinSpawnDistanceFromPlayer * BalanceConfig.MinSpawnDistanceFromPlayer;
 
+            Vector3 bestAnchor = SampleEdgePoint(edgeX, edgeZ);
+            if (playerTarget == null)
+            {
+                return bestAnchor;
+            }
+
+            float bestSqrDist = HorizontalSqrDist(bestAnchor, playerTarget.position);
+            if (bestSqrDist >= minSqrDist)
+            {
+                return bestAnchor;
+            }
+
+            for (int attempt = 0; attempt < 7; attempt++)
+            {
+                Vector3 candidate = SampleEdgePoint(edgeX, edgeZ);
+                float sqrDist = HorizontalSqrDist(candidate, playerTarget.position);
+                if (sqrDist >= minSqrDist)
+                {
+                    return candidate;
+                }
+
+                if (sqrDist > bestSqrDist)
+                {
+                    bestSqrDist = sqrDist;
+                    bestAnchor = candidate;
+                }
+            }
+
+            return bestAnchor;
+        }
+
+        private static Vector3 SampleEdgePoint(float edgeX, float edgeZ)
+        {
+            int side = Random.Range(0, 4);
             switch (side)
             {
                 case 0: return new Vector3(Random.Range(-edgeX, edgeX), 0f, edgeZ);
@@ -322,6 +391,13 @@ namespace DarkPasture
                 case 2: return new Vector3(-edgeX, 0f, Random.Range(-edgeZ, edgeZ));
                 default: return new Vector3(edgeX, 0f, Random.Range(-edgeZ, edgeZ));
             }
+        }
+
+        private static float HorizontalSqrDist(Vector3 a, Vector3 b)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return dx * dx + dz * dz;
         }
 
         private void RegisterMonsterPools()

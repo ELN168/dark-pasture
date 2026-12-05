@@ -40,7 +40,7 @@ namespace UnityEngine
 
     public enum KeyCode
     {
-        None, Space, Tab, Escape, A, D, E, I, J, Q, S, W,
+        None, Space, Return, Tab, Escape, A, D, E, I, J, Q, S, W,
         LeftArrow, RightArrow, UpArrow, DownArrow,
         LeftShift, RightShift
     }
@@ -384,12 +384,27 @@ namespace UnityEngine
     {
         public static int OverlapSphereNonAlloc(Vector3 position, float radius, Collider[] results, int layerMask, QueryTriggerInteraction queryTriggerInteraction) => 0;
     }
+
+    public static class QualitySettings
+    {
+        public static string[] names => new[] { "Mobile" };
+        public static int GetQualityLevel() => 0;
+        public static void SetQualityLevel(int index, bool applyExpensiveChanges = true) { }
+        public static Rendering.RenderPipelineAsset renderPipeline { get; set; }
+    }
 }
 
 namespace UnityEngine.Rendering
 {
     public enum AmbientMode { Skybox, Trilight, Flat, Custom }
     public enum BlendMode { Zero, One, DstColor, SrcColor, OneMinusDstColor, SrcAlpha, OneMinusSrcColor, DstAlpha, OneMinusDstAlpha, SrcAlphaSaturate, OneMinusSrcAlpha }
+
+    public class RenderPipelineAsset : UnityEngine.Object { }
+
+    public static class GraphicsSettings
+    {
+        public static RenderPipelineAsset defaultRenderPipeline { get; set; }
+    }
 }
 
 namespace UnityEngine.Events

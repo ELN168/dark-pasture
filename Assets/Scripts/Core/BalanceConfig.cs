@@ -183,9 +183,9 @@ namespace DarkPasture
 
         // --- Monster Spawner ---
         /// <summary>Delay before spawning the very first wave (seconds).</summary>
-        public const float SpawnerInitialDelay = 1.0f;
+        public const float SpawnerInitialDelay = 2.5f;
         /// <summary>Starting interval between wave group spawns (seconds).</summary>
-        public const float SpawnerInitialInterval = 4.2f;
+        public const float SpawnerInitialInterval = 6.8f;
         /// <summary>Minimum interval floor as waves accelerate (seconds).</summary>
         public const float SpawnerMinInterval = 1.4f;
         /// <summary>Interval reduction per spawned wave (seconds).</summary>
@@ -199,7 +199,19 @@ namespace DarkPasture
         /// <summary>Random scatter radius around a group's edge spawn anchor (meters).</summary>
         public const float SpawnerGroupScatterRadius = 3.2f;
         /// <summary>Inward distance from the arena walls where groups spawn (meters).</summary>
-        public const float SpawnerEdgeInset = 1.8f;
+        public const float SpawnerEdgeInset = 0.9f;
+        /// <summary>Duration of the eased early-game onboarding curve before Tier 2 escalation (seconds).</summary>
+        public const float EarlyWaveDurationSeconds = 90f;
+        /// <summary>Minimum group size during the opening waves.</summary>
+        public const int EarlyWaveMinGroupSize = 2;
+        /// <summary>Maximum group size during the opening waves.</summary>
+        public const int EarlyWaveMaxGroupSize = 3;
+        /// <summary>Starting monster damage multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
+        public const float EarlyWaveDamageMultiplier = 0.55f;
+        /// <summary>Starting monster HP multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
+        public const float EarlyWaveHpMultiplier = 0.80f;
+        /// <summary>Preferred minimum distance from the player when selecting an edge spawn anchor (meters).</summary>
+        public const float MinSpawnDistanceFromPlayer = 18.0f;
         /// <summary>Spawn weight for Chaser monsters.</summary>
         public const float SpawnerWeightChaser = 0.45f;
         /// <summary>Spawn weight for Skitter monsters.</summary>

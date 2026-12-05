@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -18,11 +19,13 @@ namespace DarkPasture.Editor
         private const string SceneFolderPath = "Assets/Scenes";
         private const string SceneAssetPath = "Assets/Scenes/Main.unity";
         private const string MaterialsFolderPath = "Assets/Settings/GrayBoxMaterials";
+        private const string UrpAssetPath = "Assets/Settings/Mobile_RPAsset.asset";
 
         [MenuItem("DarkPasture/Build Gray-Box Scene")]
         public static void BuildGrayBoxScene()
         {
             ApplyProjectPlayerSettings();
+            EnsureUrpPipelineAssigned();
             EnsureFolder(SceneFolderPath);
             EnsureFolder(MaterialsFolderPath);
 
@@ -94,6 +97,36 @@ namespace DarkPasture.Editor
             PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
             PlayerSettings.allowedAutorotateToLandscapeLeft = false;
             PlayerSettings.allowedAutorotateToLandscapeRight = false;
+        }
+
+        private static void EnsureUrpPipelineAssigned()
+        {
+            RenderPipelineAsset urpAsset = AssetDatabase.LoadAssetAtPath<RenderPipelineAsset>(UrpAssetPath);
+            if (urpAsset == null)
+            {
+                throw new System.InvalidOperationException(
+                    "[DarkPasture] Missing URP asset at " + UrpAssetPath + " — aborting to prevent magenta WebGL build.");
+            }
+
+            GraphicsSettings.defaultRenderPipeline = urpAsset;
+
+            int levelCount = QualitySettings.names != null ? QualitySettings.names.Length : 0;
+            if (levelCount > 0)
+            {
+                int prevLevel = QualitySettings.GetQualityLevel();
+                for (int i = 0; i < levelCount; i++)
+                {
+                    QualitySettings.SetQualityLevel(i, false);
+                    QualitySettings.renderPipeline = urpAsset;
+                }
+                QualitySettings.SetQualityLevel(prevLevel, false);
+            }
+            else
+            {
+                QualitySettings.renderPipeline = urpAsset;
+            }
+
+            Debug.Log("[DarkPasture] Verified active URP pipeline: " + urpAsset.name);
         }
 
         private static void BuildLighting()

@@ -78,7 +78,7 @@ namespace DarkPasture
             if (GameManager.Instance != null)
             {
                 GameManager.GameState st = GameManager.Instance.CurrentState;
-                if (open && (st == GameManager.GameState.GameOver || st == GameManager.GameState.Victory))
+                if (open && (st == GameManager.GameState.Title || st == GameManager.GameState.GameOver || st == GameManager.GameState.Victory))
                 {
                     return;
                 }
@@ -157,7 +157,7 @@ namespace DarkPasture
 
         private void HandleGameStateChanged(GameManager.GameState state)
         {
-            if ((state == GameManager.GameState.GameOver || state == GameManager.GameState.Victory) && isOpen)
+            if ((state == GameManager.GameState.Title || state == GameManager.GameState.GameOver || state == GameManager.GameState.Victory) && isOpen)
             {
                 isOpen = false;
                 if (drawerBackdrop != null)

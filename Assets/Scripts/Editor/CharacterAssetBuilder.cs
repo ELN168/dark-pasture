@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace DarkPasture.Editor
 {
@@ -34,6 +35,7 @@ namespace DarkPasture.Editor
         private const string PrefabsFolder = "Assets/Prefabs";
         private const string MaterialsFolder = "Assets/Settings/CharacterMaterials";
         private const string ControllersFolder = "Assets/Art/Animations/Controllers";
+        private const string RuntimeMaterialsFolder = "Assets/Resources/RuntimeMaterials";
 
         private const string RangerFbx = "Assets/Art/Models/Ranger/RogueHooded.fbx";
         private const string CrossbowFbx = "Assets/Art/Models/Ranger/crossbow_2handed.fbx";
@@ -70,6 +72,7 @@ namespace DarkPasture.Editor
             EnsureFolder(PrefabsFolder);
             EnsureFolder(MaterialsFolder);
             EnsureFolder(ControllersFolder);
+            EnsureRuntimeShaderKeeperMaterials();
 
             var bundle = new CharacterAssetBundle
             {
@@ -876,28 +879,31 @@ namespace DarkPasture.Editor
                 }
 
                 Material[] mats = r.sharedMaterials;
+                if (mats == null || mats.Length == 0)
+                {
+                    mats = new Material[] { null };
+                }
+
                 bool changed = false;
                 for (int m = 0; m < mats.Length; m++)
                 {
                     Material src = mats[m];
-                    if (src == null)
+                    if (src != null && src.shader != null
+                        && src.shader.name.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal))
                     {
                         continue;
                     }
 
-                    if (src.shader != null && src.shader.name.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    string safeName = SanitizeAssetName(src.name) + "_URP";
+                    string matName = src != null ? src.name : "FallbackOpaque";
+                    string safeName = SanitizeAssetName(root.name) + "_" + SanitizeAssetName(matName) + "_URP";
                     string assetPath = MaterialsFolder + "/" + safeName + ".mat";
                     Material urpMat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
                     if (urpMat == null)
                     {
                         urpMat = new Material(urpLit);
-                        Color baseColor = src.HasProperty("_Color") ? src.color : Color.white;
-                        Texture mainTex = src.HasProperty("_MainTex") ? src.mainTexture : null;
+                        Color baseColor = (src != null && src.HasProperty("_Color")) ? src.color : Color.white;
+                        baseColor.a = 1f;
+                        Texture mainTex = (src != null && src.HasProperty("_MainTex")) ? src.mainTexture : null;
                         urpMat.color = baseColor;
                         if (urpMat.HasProperty("_BaseColor")) urpMat.SetColor("_BaseColor", baseColor);
                         if (mainTex != null)
@@ -918,6 +924,70 @@ namespace DarkPasture.Editor
                     r.sharedMaterials = mats;
                 }
             }
+        }
+
+        private static void EnsureRuntimeShaderKeeperMaterials()
+        {
+            EnsureFolder("Assets/Resources");
+            EnsureFolder(RuntimeMaterialsFolder);
+
+            Shader litShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Simple Lit");
+            if (litShader == null)
+            {
+                Debug.LogError("[CharacterAssetBuilder] Universal Render Pipeline/Lit shader not found; check URP package & settings.");
+            }
+            else
+            {
+                CreateOrUpdateKeeperMaterial("URP_Lit", litShader, transparent: false, additive: false);
+            }
+
+            Shader unlitShader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (unlitShader != null)
+            {
+                CreateOrUpdateKeeperMaterial("URP_Unlit_Transparent", unlitShader, transparent: true, additive: true);
+            }
+
+            Shader particlesShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (particlesShader != null)
+            {
+                CreateOrUpdateKeeperMaterial("URP_Particles_Unlit", particlesShader, transparent: true, additive: false);
+            }
+        }
+
+        private static void CreateOrUpdateKeeperMaterial(
+            string matName, Shader shader, bool transparent, bool additive)
+        {
+            string assetPath = RuntimeMaterialsFolder + "/" + matName + ".mat";
+            Material mat = AssetDatabase.LoadAssetAtPath<Material>(assetPath);
+            if (mat == null)
+            {
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, assetPath);
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+
+            if (transparent)
+            {
+                if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+                if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", additive ? 2f : 0f);
+                if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+                if (mat.HasProperty("_DstBlend"))
+                {
+                    mat.SetFloat("_DstBlend", (float)(additive ? BlendMode.One : BlendMode.OneMinusSrcAlpha));
+                }
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+                mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                mat.renderQueue = 3000;
+            }
+
+            EditorUtility.SetDirty(mat);
         }
 
         private static Material CreateOrUpdateUrpMaterial(

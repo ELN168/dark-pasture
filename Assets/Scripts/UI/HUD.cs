@@ -44,6 +44,7 @@ namespace DarkPasture
         private float bannerRemaining;
         private const float BannerDuration = 2.8f;
 
+        private GameObject startScreenPanel;
         private GameObject victoryPanel;
         private Text victorySummaryText;
 
@@ -108,6 +109,7 @@ namespace DarkPasture
                 subscribedGameManager.OnStateChanged += HandleGameStateChanged;
                 subscribedGameManager.OnStatsChanged += RefreshCounters;
                 subscribedGameManager.OnAnnouncement += ShowBanner;
+                HandleGameStateChanged(subscribedGameManager.CurrentState);
             }
 
             subscribedLootManager = LootManager.Instance;
@@ -183,6 +185,12 @@ namespace DarkPasture
 
         private void Update()
         {
+            if (startScreenPanel != null && startScreenPanel.activeSelf
+                && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.Space)))
+            {
+                OnStartClicked();
+            }
+
             RefreshTimer(false);
             RefreshPotions();
             UpdateBannerTimer();
@@ -379,8 +387,15 @@ namespace DarkPasture
 
         private void HandleGameStateChanged(GameManager.GameState state)
         {
+            bool isTitle = state == GameManager.GameState.Title;
             bool isOver = state == GameManager.GameState.GameOver;
             bool isVictory = state == GameManager.GameState.Victory;
+
+            if (startScreenPanel != null)
+            {
+                startScreenPanel.SetActive(isTitle);
+                if (isTitle) startScreenPanel.transform.SetAsLastSibling();
+            }
 
             if (gameOverPanel != null)
             {
@@ -558,6 +573,49 @@ namespace DarkPasture
             newRunLbl.fontStyle = FontStyle.Bold;
 
             victoryPanel.SetActive(false);
+
+            // --- Start Screen Overlay (blocks gameplay until Start is clicked) ---
+            RectTransform startOverlay = CreateStretchPanel("StartScreenPanel", canvasTransform,
+                Vector2.zero, Vector2.one, new Color(0.03f, 0.04f, 0.07f, 0.78f));
+            startScreenPanel = startOverlay.gameObject;
+
+            RectTransform startCard = CreateStretchPanel("StartCard", startOverlay,
+                new Vector2(0.08f, 0.24f), new Vector2(0.92f, 0.78f),
+                new Color(0.10f, 0.13f, 0.18f, 0.96f));
+
+            CreateStretchPanel("StartTopAccent", startCard,
+                new Vector2(0f, 0.96f), new Vector2(1f, 1f),
+                new Color(0.28f, 0.76f, 0.42f, 1f));
+
+            Text titleTxt = CreateAnchoredText("StartTitle", startCard,
+                new Vector2(0.06f, 0.74f), new Vector2(0.94f, 0.92f),
+                "DARK PASTURE", 56, TextAnchor.MiddleCenter, new Color(1.0f, 0.86f, 0.30f, 1f));
+            titleTxt.fontStyle = FontStyle.Bold;
+
+            Text subTxt = CreateAnchoredText("StartSubtitle", startCard,
+                new Vector2(0.06f, 0.60f), new Vector2(0.94f, 0.73f),
+                "SURVIVE THE NIGHT  •  VANQUISH THE THORNBACK BULL", 24, TextAnchor.MiddleCenter, new Color(0.84f, 0.88f, 0.94f, 1f));
+            subTxt.fontStyle = FontStyle.Bold;
+
+            CreateAnchoredText("StartControls", startCard,
+                new Vector2(0.08f, 0.30f), new Vector2(0.92f, 0.58f),
+                "MOVE: WASD / Arrows / Left Touch Stick\n" +
+                "SHOOT: Hold Left Click / J / ATK Button\n" +
+                "MULTISHOT: Space  |  DODGE: Shift  |  HEAL: Q / E\n" +
+                "GEAR BAG: I / Tab",
+                24, TextAnchor.MiddleCenter, new Color(0.76f, 0.82f, 0.88f, 1f));
+
+            RectTransform startBtnRect = CreateStretchPanel("Btn_Start", startCard,
+                new Vector2(0.14f, 0.08f), new Vector2(0.86f, 0.25f),
+                new Color(0.22f, 0.68f, 0.36f, 1f));
+            Button startBtn = startBtnRect.gameObject.AddComponent<Button>();
+            startBtn.targetGraphic = startBtnRect.GetComponent<Image>();
+            startBtn.onClick.AddListener(OnStartClicked);
+            Text startLbl = CreateAnchoredText("StartLbl", startBtnRect,
+                Vector2.zero, Vector2.one, "START", 38, TextAnchor.MiddleCenter, Color.white);
+            startLbl.fontStyle = FontStyle.Bold;
+
+            startScreenPanel.SetActive(false);
         }
 
         private static RectTransform CreateAnchoredPanel(
@@ -636,6 +694,14 @@ namespace DarkPasture
         private static void OnMuteToggleClicked()
         {
             AudioManager.EnsureInstance().ToggleMute();
+        }
+
+        private static void OnStartClicked()
+        {
+            if (GameManager.Instance != null)
+            {
+                GameManager.Instance.StartRun();
+            }
         }
 
         private static void OnRestartClicked()

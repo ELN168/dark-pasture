@@ -13,6 +13,7 @@ namespace DarkPasture
     {
         public enum GameState
         {
+            Title,
             Playing,
             Paused,
             Victory,
@@ -32,7 +33,7 @@ namespace DarkPasture
         [SerializeField] private LootManager lootManager;
         [SerializeField] private PlayerInventory playerInventory;
 
-        public GameState CurrentState { get; private set; } = GameState.Playing;
+        public GameState CurrentState { get; private set; } = GameState.Title;
         public int KillCount { get; private set; }
         public int WaveCount { get; private set; }
         public float ElapsedTime { get; private set; }
@@ -89,16 +90,34 @@ namespace DarkPasture
 
         private void Start()
         {
-            CurrentState = GameState.Playing;
+            CurrentState = GameState.Title;
             KillCount = 0;
             WaveCount = 0;
             ElapsedTime = 0f;
             EndlessTier = 0;
             BossesDefeated = 0;
-            AudioManager.EnsureInstance().EnsureBgmPlaying();
             VfxManager.EnsureInstance();
             OnStateChanged?.Invoke(CurrentState);
             OnStatsChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Transitions from the Title screen into active gameplay, starting the run timer, spawner, and BGM.
+        /// </summary>
+        public void StartRun()
+        {
+            if (CurrentState != GameState.Title)
+            {
+                return;
+            }
+
+            CurrentState = GameState.Playing;
+            ElapsedTime = 0f;
+            AudioManager.EnsureInstance().EnsureBgmPlaying();
+            AudioManager.PlayUiClick();
+            OnStateChanged?.Invoke(CurrentState);
+            OnStatsChanged?.Invoke();
+            NotifyAnnouncement("NIGHT FALLS — SURVIVE THE PASTURE!", new Color(0.95f, 0.85f, 0.45f, 1f));
         }
 
         private void Update()
@@ -144,7 +163,7 @@ namespace DarkPasture
         /// </summary>
         public void SetPaused(bool paused)
         {
-            if (CurrentState == GameState.GameOver || CurrentState == GameState.Victory)
+            if (CurrentState == GameState.Title || CurrentState == GameState.GameOver || CurrentState == GameState.Victory)
             {
                 return;
             }
