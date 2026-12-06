@@ -13,7 +13,7 @@ namespace DarkPasture
         [SerializeField] private float damageMultiplier = BalanceConfig.MultishotDamageMultiplier;
         [SerializeField] private float cooldown = BalanceConfig.MultishotCooldown;
         [SerializeField] private float knockbackForce = BalanceConfig.MultishotKnockbackForce;
-        [SerializeField] private float arrowLifetime = BalanceConfig.NormalArrowLifetime;
+        [SerializeField] private float arrowLifetime = BalanceConfig.MultishotArrowLifetime;
 
         private float cooldownRemaining;
         private float cooldownMultiplier = 1f;

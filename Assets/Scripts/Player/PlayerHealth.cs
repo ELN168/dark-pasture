@@ -36,6 +36,11 @@ namespace DarkPasture
 
         private void Update()
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
+            {
+                return;
+            }
+
             if (invulnRemaining > 0f)
             {
                 invulnRemaining = Mathf.Max(0f, invulnRemaining - Time.deltaTime);
@@ -60,6 +65,11 @@ namespace DarkPasture
         /// </summary>
         public bool TakeDamage(float amount)
         {
+            if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
+            {
+                return false;
+            }
+
             if (IsDead || IsInvulnerable || amount <= 0f)
             {
                 return false;

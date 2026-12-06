@@ -22,6 +22,10 @@ namespace DarkPasture
 
         private PoolManager poolManager;
         private ArrowTrailVfx trailVfx;
+        private Renderer[] arrowRenderers;
+        private Material[][] defaultArrowMaterials;
+        private Vector3 defaultScale = Vector3.one;
+        private bool visualsCached;
         private Vector3 moveDirection;
         private Vector3 previousPosition;
         private float flightSpeed;
@@ -36,6 +40,7 @@ namespace DarkPasture
         private void Awake()
         {
             EnsureTrailVfx();
+            CacheArrowVisuals();
         }
 
         /// <summary>
@@ -76,9 +81,63 @@ namespace DarkPasture
             isLaunched = true;
 
             EnsureTrailVfx();
+            ApplyArrowStyle(isMultishot);
             if (trailVfx != null)
             {
                 trailVfx.OnArrowLaunched(isMultishot);
+            }
+        }
+
+        private void CacheArrowVisuals()
+        {
+            if (visualsCached)
+            {
+                return;
+            }
+
+            visualsCached = true;
+            defaultScale = transform.localScale;
+            arrowRenderers = GetComponentsInChildren<Renderer>(true);
+            if (arrowRenderers != null && arrowRenderers.Length > 0)
+            {
+                defaultArrowMaterials = new Material[arrowRenderers.Length][];
+                for (int i = 0; i < arrowRenderers.Length; i++)
+                {
+                    if (arrowRenderers[i] != null && !(arrowRenderers[i] is TrailRenderer))
+                    {
+                        defaultArrowMaterials[i] = arrowRenderers[i].sharedMaterials;
+                    }
+                }
+            }
+        }
+
+        private void ApplyArrowStyle(bool isMultishot)
+        {
+            CacheArrowVisuals();
+            transform.localScale = isMultishot ? defaultScale * 1.45f : defaultScale;
+
+            if (arrowRenderers == null || defaultArrowMaterials == null)
+            {
+                return;
+            }
+
+            Material multiMat = isMultishot ? VfxShaders.GetMultishotBoltMaterial() : null;
+            for (int i = 0; i < arrowRenderers.Length; i++)
+            {
+                Renderer r = arrowRenderers[i];
+                if (r == null || r is TrailRenderer)
+                {
+                    continue;
+                }
+
+                if (isMultishot && multiMat != null)
+                {
+                    r.sharedMaterial = multiMat;
+                }
+                else if (defaultArrowMaterials[i] != null)
+                {
+                    r.sharedMaterials = defaultArrowMaterials[i];
+                }
             }
         }
 

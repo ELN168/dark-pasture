@@ -77,6 +77,7 @@ namespace DarkPasture
 
         private void OnDisable()
         {
+            Time.timeScale = 1f;
             if (playerHealth != null)
             {
                 playerHealth.OnDied -= HandlePlayerDied;
@@ -90,6 +91,7 @@ namespace DarkPasture
 
         private void Start()
         {
+            Time.timeScale = 1f;
             CurrentState = GameState.Title;
             KillCount = 0;
             WaveCount = 0;
@@ -111,6 +113,7 @@ namespace DarkPasture
                 return;
             }
 
+            Time.timeScale = 1f;
             CurrentState = GameState.Playing;
             ElapsedTime = 0f;
             AudioManager.EnsureInstance().EnsureBgmPlaying();
@@ -175,6 +178,7 @@ namespace DarkPasture
             }
 
             CurrentState = next;
+            Time.timeScale = paused ? 0f : 1f;
             OnStateChanged?.Invoke(CurrentState);
         }
 
@@ -205,6 +209,7 @@ namespace DarkPasture
 
             if (EndlessTier == 0)
             {
+                Time.timeScale = 1f;
                 CurrentState = GameState.Victory;
                 if (spawner != null)
                 {
@@ -232,6 +237,7 @@ namespace DarkPasture
             }
 
             EndlessTier = Mathf.Max(1, EndlessTier + 1);
+            Time.timeScale = 1f;
             CurrentState = GameState.Playing;
 
             if (playerHealth != null && !playerHealth.IsDead)
@@ -259,6 +265,7 @@ namespace DarkPasture
         /// </summary>
         public void RestartRun()
         {
+            Time.timeScale = 1f;
             Scene active = SceneManager.GetActiveScene();
             SceneManager.LoadScene(active.buildIndex);
         }
@@ -270,6 +277,7 @@ namespace DarkPasture
                 return;
             }
 
+            Time.timeScale = 1f;
             CurrentState = GameState.GameOver;
             if (spawner != null)
             {

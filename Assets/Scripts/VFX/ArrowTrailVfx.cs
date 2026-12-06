@@ -10,11 +10,11 @@ namespace DarkPasture
     public class ArrowTrailVfx : MonoBehaviour
     {
         private const float NormalTrailTime = 0.22f;
-        private const float NormalStartWidth = 0.34f;
-        private const float NormalEndWidth = 0.05f;
-        private const float MultishotTrailTime = 0.28f;
-        private const float MultishotStartWidth = 0.46f;
-        private const float MultishotEndWidth = 0.08f;
+        private const float NormalStartWidth = 0.30f;
+        private const float NormalEndWidth = 0.04f;
+        private const float MultishotTrailTime = 0.42f;
+        private const float MultishotStartWidth = 0.26f;
+        private const float MultishotEndWidth = 0.04f;
         private const float DefaultMinVertexDistance = 0.06f;
 
         private static Gradient normalGradient;

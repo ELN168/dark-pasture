@@ -21,6 +21,7 @@ namespace DarkPasture
         private GameObject upgradeBadgeDot;
 
         private GameObject drawerBackdrop;
+        private Text drawerTitleText;
         private Text packCountText;
         private Text statStripText;
         private RectTransform bagListContent;
@@ -49,6 +50,10 @@ namespace DarkPasture
             BuildUiIfNeeded();
             SubscribeEvents();
             RefreshAll();
+            if (GameManager.Instance != null)
+            {
+                SyncOverlayOrder(GameManager.Instance.CurrentState);
+            }
         }
 
         private void OnDisable()
@@ -75,13 +80,17 @@ namespace DarkPasture
 
         public void SetDrawerOpen(bool open)
         {
-            if (GameManager.Instance != null)
+            GameManager gm = GameManager.Instance;
+            bool isEndScreen = false;
+            if (gm != null)
             {
-                GameManager.GameState st = GameManager.Instance.CurrentState;
-                if (open && (st == GameManager.GameState.Title || st == GameManager.GameState.GameOver || st == GameManager.GameState.Victory))
+                GameManager.GameState st = gm.CurrentState;
+                if (open && st == GameManager.GameState.Title)
                 {
                     return;
                 }
+
+                isEndScreen = st == GameManager.GameState.GameOver || st == GameManager.GameState.Victory;
             }
 
             bool changed = isOpen != open;
@@ -89,11 +98,21 @@ namespace DarkPasture
             if (drawerBackdrop != null)
             {
                 drawerBackdrop.SetActive(isOpen);
+                if (isOpen)
+                {
+                    drawerBackdrop.transform.SetAsLastSibling();
+                }
             }
 
-            if (GameManager.Instance != null)
+            if (drawerTitleText != null)
             {
-                GameManager.Instance.SetPaused(isOpen);
+                drawerTitleText.text = isEndScreen ? "FINAL LOADOUT" : "RANGER LOADOUT  •  PAUSED";
+            }
+
+            // Pause gameplay (Time.timeScale = 0) when opening bag during active play; never overwrite GameOver/Victory
+            if (gm != null && !isEndScreen)
+            {
+                gm.SetPaused(isOpen);
             }
 
             if (changed)
@@ -104,6 +123,31 @@ namespace DarkPasture
             if (isOpen)
             {
                 RefreshAll();
+            }
+            else if (gm != null)
+            {
+                SyncOverlayOrder(gm.CurrentState);
+            }
+        }
+
+        /// <summary>
+        /// Ensures GEAR button stays accessible above GameOver/Victory overlays and hidden on Title screen.
+        /// </summary>
+        public void SyncOverlayOrder(GameManager.GameState state)
+        {
+            if (gearToggleButton != null)
+            {
+                bool showButton = state != GameManager.GameState.Title;
+                gearToggleButton.gameObject.SetActive(showButton);
+                if (showButton && (state == GameManager.GameState.GameOver || state == GameManager.GameState.Victory))
+                {
+                    gearToggleButton.transform.SetAsLastSibling();
+                }
+            }
+
+            if (isOpen && drawerBackdrop != null)
+            {
+                drawerBackdrop.transform.SetAsLastSibling();
             }
         }
 
@@ -157,7 +201,7 @@ namespace DarkPasture
 
         private void HandleGameStateChanged(GameManager.GameState state)
         {
-            if ((state == GameManager.GameState.Title || state == GameManager.GameState.GameOver || state == GameManager.GameState.Victory) && isOpen)
+            if (state == GameManager.GameState.Title && isOpen)
             {
                 isOpen = false;
                 if (drawerBackdrop != null)
@@ -165,6 +209,8 @@ namespace DarkPasture
                     drawerBackdrop.SetActive(false);
                 }
             }
+
+            SyncOverlayOrder(state);
         }
 
         private void BuildUiIfNeeded()
@@ -224,10 +270,10 @@ namespace DarkPasture
             // --- Header Row ---
             RectTransform header = CreateStretchPanel("SheetHeader", sheet,
                 new Vector2(0f, 0.91f), new Vector2(1f, 1f), new Color(0.13f, 0.16f, 0.22f, 1f));
-            Text titleTxt = CreateAnchoredText("Title", header,
+            drawerTitleText = CreateAnchoredText("Title", header,
                 new Vector2(0.04f, 0f), new Vector2(0.54f, 1f),
-                "RANGER LOADOUT", 34, TextAnchor.MiddleLeft, new Color(0.95f, 0.93f, 0.86f, 1f));
-            titleTxt.fontStyle = FontStyle.Bold;
+                "RANGER LOADOUT  •  PAUSED", 32, TextAnchor.MiddleLeft, new Color(0.95f, 0.93f, 0.86f, 1f));
+            drawerTitleText.fontStyle = FontStyle.Bold;
 
             packCountText = CreateAnchoredText("PackCount", header,
                 new Vector2(0.54f, 0f), new Vector2(0.76f, 1f),

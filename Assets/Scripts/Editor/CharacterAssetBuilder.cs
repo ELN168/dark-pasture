@@ -21,6 +21,7 @@ namespace DarkPasture.Editor
         public RuntimeAnimatorController RangerController;
         public Material RogueMat;
         public Material SkeletonMat;
+        public Material BruteSkeletonMat;
         public Material BossSkeletonMat;
         public Material HalloweenBitsMat;
         public Material ArrowGoldMat;
@@ -77,10 +78,11 @@ namespace DarkPasture.Editor
             var bundle = new CharacterAssetBundle
             {
                 RogueMat = CreateOrUpdateUrpMaterial("RogueMat", RogueTexture, Color.white, false),
-                SkeletonMat = CreateOrUpdateUrpMaterial("SkeletonMat", SkeletonTexture, Color.white, false, enableEmissionKeyword: true),
-                BossSkeletonMat = CreateOrUpdateUrpMaterial("BossSkeletonMat", SkeletonTexture, new Color(0.95f, 0.58f, 0.58f, 1f), false, enableEmissionKeyword: true),
+                SkeletonMat = CreateOrUpdateUrpMaterial("SkeletonMat", SkeletonTexture, new Color(0.84f, 0.94f, 0.96f, 1f), false, enableEmissionKeyword: true),
+                BruteSkeletonMat = CreateOrUpdateUrpMaterial("BruteSkeletonMat", SkeletonTexture, new Color(0.96f, 0.68f, 0.52f, 1f), false, enableEmissionKeyword: true),
+                BossSkeletonMat = CreateOrUpdateUrpMaterial("BossSkeletonMat", SkeletonTexture, new Color(1.0f, 0.46f, 0.42f, 1f), false, enableEmissionKeyword: true),
                 HalloweenBitsMat = CreateOrUpdateUrpMaterial("HalloweenBitsMat", HalloweenTexture, Color.white, false),
-                ArrowGoldMat = CreateOrUpdateUrpMaterial("ArrowGoldMat", null, new Color(1f, 0.88f, 0.28f, 1f), true)
+                ArrowGoldMat = CreateOrUpdateUrpMaterial("ArrowGoldMat", null, new Color(1f, 0.90f, 0.30f, 1f), true)
             };
 
             bundle.RangerController = BuildRangerController();
@@ -92,7 +94,7 @@ namespace DarkPasture.Editor
             bundle.ArrowPrefab = BuildArrowPrefab(bundle.ArrowGoldMat);
             bundle.ChaserPrefab = BuildChaserPrefab(chaserController, bundle.SkeletonMat);
             bundle.SkitterPrefab = BuildSkitterPrefab(skitterController);
-            bundle.BrutePrefab = BuildBrutePrefab(bruteController, bundle.SkeletonMat);
+            bundle.BrutePrefab = BuildBrutePrefab(bruteController, bundle.BruteSkeletonMat);
             bundle.BossPrefab = BuildBossPrefab(bossController, bundle.BossSkeletonMat);
 
             AssetDatabase.SaveAssets();
@@ -288,6 +290,8 @@ namespace DarkPasture.Editor
             // --- Interior Pasture Landmarks (visible from spawn and throughout the 44x44m arena; zero colliders) ---
             BuildInteriorPastureProps(envRoot.transform, bundle, rng, halfW, halfD,
                 deadTreeModels, natureTreeModels, rockModels, grassModels);
+
+            Debug.Log($"[CharacterAssetBuilder] Built EnvironmentProps: {envRoot.transform.childCount} landmarks placed (preserving FBX root scale).");
         }
 
         private static void BuildInteriorPastureProps(
@@ -432,13 +436,20 @@ namespace DarkPasture.Editor
             GameObject fbx = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             if (fbx == null)
             {
+                Debug.LogWarning("[CharacterAssetBuilder] Missing environment FBX at " + assetPath);
                 return;
             }
 
-            GameObject instance = InstantiateModelClean(fbx, Path.GetFileNameWithoutExtension(assetPath), parent);
-            instance.transform.position = pos;
-            instance.transform.rotation = rot;
-            instance.transform.localScale = scale;
+            string propName = Path.GetFileNameWithoutExtension(assetPath);
+            // Wrap FBX inside a parent holder so the FBX root's imported localScale (100,100,100 for cm-unit FBX)
+            // and localRotation are NEVER overwritten when positioning/scaling the prop.
+            var holder = new GameObject(propName);
+            holder.transform.SetParent(parent, false);
+            holder.transform.position = pos;
+            holder.transform.rotation = rot;
+            holder.transform.localScale = scale;
+
+            GameObject instance = InstantiateModelClean(fbx, propName + "_Mesh", holder.transform);
 
             if (overrideMat != null)
             {
@@ -462,7 +473,7 @@ namespace DarkPasture.Editor
                 GameObject mesh = InstantiateModelClean(fbx, "ArrowMesh", root.transform);
                 mesh.transform.localPosition = Vector3.zero;
                 mesh.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                mesh.transform.localScale = Vector3.one * 1.65f;
+                mesh.transform.localScale = Vector3.one * 1.85f;
                 ApplyMaterialToHierarchy(mesh, arrowMat);
             }
 
@@ -511,7 +522,7 @@ namespace DarkPasture.Editor
                 GameObject visual = InstantiateModelClean(fbx, "SpiderVisual", root.transform);
                 visual.transform.localPosition = new Vector3(0f, -0.5f, 0f);
                 visual.transform.localRotation = Quaternion.identity;
-                visual.transform.localScale = new Vector3(0.33f, 0.42f, 0.33f);
+                visual.transform.localScale = new Vector3(0.42f, 0.44f, 0.42f);
                 UpgradeMaterialsToUrp(visual, enableEmissionKeyword: true);
                 AttachAnimator(visual, controller);
             }
@@ -533,10 +544,12 @@ namespace DarkPasture.Editor
                 GameObject visual = InstantiateModelClean(fbx, "SkeletonBruteVisual", root.transform);
                 visual.transform.localPosition = new Vector3(0f, -0.5f, 0f);
                 visual.transform.localRotation = Quaternion.identity;
-                visual.transform.localScale = new Vector3(0.71f, 0.63f, 0.71f);
+                visual.transform.localScale = new Vector3(0.84f, 0.78f, 0.84f);
                 ApplyMaterialToHierarchy(visual, skeletonMat);
                 AttachPropToBone(visual.transform, "handslot.r", SkeletonAxeFbx, "Skeleton_Axe",
                     Vector3.zero, Quaternion.identity, Vector3.one, skeletonMat);
+                AttachPropToBone(visual.transform, "handslot.l", SkeletonShieldFbx, "Brute_Shield",
+                    Vector3.zero, Quaternion.identity, Vector3.one * 0.85f, skeletonMat);
                 AttachAnimator(visual, controller);
             }
 
@@ -911,10 +924,15 @@ namespace DarkPasture.Editor
                 return;
             }
 
-            GameObject prop = InstantiateModelClean(propFbx, instanceName, bone);
-            prop.transform.localPosition = localPos;
-            prop.transform.localRotation = localRot;
-            prop.transform.localScale = localScale;
+            // Wrap attached prop FBX in a holder so cm-scale FBX assets (e.g. Skeleton_Axe, Skeleton_Shield_Large_A)
+            // preserve their imported root localScale (100,100,100) instead of shrinking 100x.
+            var propHolder = new GameObject(instanceName);
+            propHolder.transform.SetParent(bone, false);
+            propHolder.transform.localPosition = localPos;
+            propHolder.transform.localRotation = localRot;
+            propHolder.transform.localScale = localScale;
+
+            GameObject prop = InstantiateModelClean(propFbx, instanceName + "_Mesh", propHolder.transform);
             ApplyMaterialToHierarchy(prop, material);
         }
 
@@ -1023,7 +1041,11 @@ namespace DarkPasture.Editor
                 for (int m = 0; m < mats.Length; m++)
                 {
                     Material src = mats[m];
-                    if (src != null && src.shader != null
+                    string srcPath = src != null ? AssetDatabase.GetAssetPath(src) : string.Empty;
+                    bool isEditableMatAsset = !string.IsNullOrEmpty(srcPath)
+                        && srcPath.EndsWith(".mat", StringComparison.OrdinalIgnoreCase);
+
+                    if (isEditableMatAsset && src.shader != null
                         && src.shader.name.StartsWith("Universal Render Pipeline/", StringComparison.Ordinal))
                     {
                         if (enableEmissionKeyword && src.HasProperty("_EmissionColor"))
@@ -1043,9 +1065,19 @@ namespace DarkPasture.Editor
                     if (urpMat == null)
                     {
                         urpMat = new Material(urpLit);
-                        Color baseColor = (src != null && src.HasProperty("_Color")) ? src.color : Color.white;
+                        Color baseColor = Color.white;
+                        if (src != null)
+                        {
+                            if (src.HasProperty("_BaseColor")) baseColor = src.GetColor("_BaseColor");
+                            else if (src.HasProperty("_Color")) baseColor = src.color;
+                        }
                         baseColor.a = 1f;
-                        Texture mainTex = (src != null && src.HasProperty("_MainTex")) ? src.mainTexture : null;
+                        Texture mainTex = null;
+                        if (src != null)
+                        {
+                            if (src.HasProperty("_BaseMap")) mainTex = src.GetTexture("_BaseMap");
+                            if (mainTex == null && src.HasProperty("_MainTex")) mainTex = src.mainTexture;
+                        }
                         urpMat.color = baseColor;
                         if (urpMat.HasProperty("_BaseColor")) urpMat.SetColor("_BaseColor", baseColor);
                         if (mainTex != null)
@@ -1096,6 +1128,15 @@ namespace DarkPasture.Editor
             if (unlitShader != null)
             {
                 CreateOrUpdateKeeperMaterial("URP_Unlit_Transparent", unlitShader, transparent: true, additive: true, enableEmission: false);
+                CreateOrUpdateKeeperMaterial("HitFlash_White", unlitShader, transparent: false, additive: false, enableEmission: false);
+                Material multiBolt = CreateOrUpdateKeeperMaterial("Multishot_Cyan", unlitShader, transparent: false, additive: false, enableEmission: false);
+                if (multiBolt != null)
+                {
+                    Color cyanCore = new Color(0.55f, 0.96f, 1.0f, 1f);
+                    multiBolt.color = cyanCore;
+                    if (multiBolt.HasProperty("_BaseColor")) multiBolt.SetColor("_BaseColor", cyanCore);
+                    EditorUtility.SetDirty(multiBolt);
+                }
             }
 
             Shader particlesShader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -1106,7 +1147,7 @@ namespace DarkPasture.Editor
             }
         }
 
-        private static void CreateOrUpdateKeeperMaterial(
+        private static Material CreateOrUpdateKeeperMaterial(
             string matName, Shader shader, bool transparent, bool additive, bool enableEmission)
         {
             string assetPath = RuntimeMaterialsFolder + "/" + matName + ".mat";
@@ -1151,6 +1192,7 @@ namespace DarkPasture.Editor
             }
 
             EditorUtility.SetDirty(mat);
+            return mat;
         }
 
         private static Material CreateOrUpdateUrpMaterial(

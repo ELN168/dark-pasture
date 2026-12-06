@@ -3,8 +3,9 @@ using UnityEngine;
 namespace DarkPasture
 {
     /// <summary>
-    /// Zero-allocation MaterialPropertyBlock hit-flash and tint controller across all child Renderers.
-    /// Supports single-mesh gray-box primitives, multi-part Boss meshes, and future rigged 3D models.
+    /// Zero-allocation hit-flash and tint controller across all child Renderers.
+    /// Uses a shared opaque pure-white URP/Unlit material swap for guaranteed crisp white hit flashes
+    /// across WebGL SkinnedMeshRenderers and MeshRenderers, plus MaterialPropertyBlock for persistent tints/dissolve.
     /// </summary>
     public class HitFlashVfx : MonoBehaviour
     {
@@ -15,10 +16,13 @@ namespace DarkPasture
         private static readonly Color FlashWhiteEmission = new Color(1.9f, 1.9f, 1.9f, 1f);
 
         private Renderer[] cachedRenderers;
+        private Material[][] originalMaterials;
+        private Material[][] flashMaterials;
         private MaterialPropertyBlock propertyBlock;
-        private Color baseTint = Color.gray;
+        private Color baseTint = Color.white;
         private float flashRemaining;
         private bool isFlashing;
+        private bool isMaterialSwapped;
 
         public bool IsFlashing => isFlashing;
 
@@ -27,16 +31,26 @@ namespace DarkPasture
             EnsureInitialized();
         }
 
+        private void OnDisable()
+        {
+            RestoreOriginalMaterials();
+            isFlashing = false;
+            flashRemaining = 0f;
+        }
+
         /// <summary>
-        /// Refreshes cached child Renderers (useful if child accents are attached after Awake).
+        /// Refreshes cached child Renderers and pre-allocates zero-GC material swap arrays.
         /// </summary>
         public void RefreshRenderers()
         {
+            RestoreOriginalMaterials();
             cachedRenderers = GetComponentsInChildren<Renderer>(true);
             if (propertyBlock == null)
             {
                 propertyBlock = new MaterialPropertyBlock();
             }
+
+            BuildMaterialSwapCaches();
         }
 
         /// <summary>
@@ -54,7 +68,7 @@ namespace DarkPasture
         }
 
         /// <summary>
-        /// Triggers a crisp white hit flash for the specified duration.
+        /// Triggers a crisp pure-white hit flash for the specified duration.
         /// </summary>
         public void TriggerFlash(float duration)
         {
@@ -66,11 +80,12 @@ namespace DarkPasture
 
             flashRemaining = Mathf.Max(flashRemaining, duration);
             isFlashing = true;
+            ApplyFlashMaterials();
             ApplyBlock(FlashWhiteBase, FlashWhiteEmission);
         }
 
         /// <summary>
-        /// Steps the hit-flash timer and restores the base tint when finished.
+        /// Steps the hit-flash timer and restores original materials + base tint when finished.
         /// </summary>
         public void TickFlash(float dt)
         {
@@ -84,6 +99,7 @@ namespace DarkPasture
             {
                 flashRemaining = 0f;
                 isFlashing = false;
+                RestoreOriginalMaterials();
                 ApplyBlock(baseTint, Color.black);
             }
         }
@@ -94,17 +110,19 @@ namespace DarkPasture
         public void ApplyDissolveColor(Color color, Color emission)
         {
             EnsureInitialized();
+            RestoreOriginalMaterials();
             isFlashing = false;
             flashRemaining = 0f;
             ApplyBlock(color, emission);
         }
 
         /// <summary>
-        /// Clears any active flash state and restores the stored base tint.
+        /// Clears any active flash state and restores original materials and stored base tint.
         /// </summary>
         public void ResetToBaseTint()
         {
             EnsureInitialized();
+            RestoreOriginalMaterials();
             isFlashing = false;
             flashRemaining = 0f;
             ApplyBlock(baseTint, Color.black);
@@ -120,7 +138,84 @@ namespace DarkPasture
             if (cachedRenderers == null || cachedRenderers.Length == 0)
             {
                 cachedRenderers = GetComponentsInChildren<Renderer>(true);
+                BuildMaterialSwapCaches();
             }
+        }
+
+        private void BuildMaterialSwapCaches()
+        {
+            if (cachedRenderers == null)
+            {
+                originalMaterials = null;
+                flashMaterials = null;
+                return;
+            }
+
+            Material whiteMat = VfxShaders.GetHitFlashMaterial();
+            int len = cachedRenderers.Length;
+            originalMaterials = new Material[len][];
+            flashMaterials = new Material[len][];
+
+            for (int i = 0; i < len; i++)
+            {
+                Renderer r = cachedRenderers[i];
+                if (r == null)
+                {
+                    continue;
+                }
+
+                Material[] orig = r.sharedMaterials;
+                originalMaterials[i] = orig;
+
+                if (whiteMat != null && orig != null && orig.Length > 0)
+                {
+                    var whiteArr = new Material[orig.Length];
+                    for (int m = 0; m < orig.Length; m++)
+                    {
+                        whiteArr[m] = whiteMat;
+                    }
+                    flashMaterials[i] = whiteArr;
+                }
+            }
+        }
+
+        private void ApplyFlashMaterials()
+        {
+            if (isMaterialSwapped || cachedRenderers == null || flashMaterials == null)
+            {
+                return;
+            }
+
+            for (int i = 0; i < cachedRenderers.Length; i++)
+            {
+                Renderer r = cachedRenderers[i];
+                if (r != null && i < flashMaterials.Length && flashMaterials[i] != null)
+                {
+                    r.sharedMaterials = flashMaterials[i];
+                }
+            }
+
+            isMaterialSwapped = true;
+        }
+
+        private void RestoreOriginalMaterials()
+        {
+            if (!isMaterialSwapped || cachedRenderers == null || originalMaterials == null)
+            {
+                isMaterialSwapped = false;
+                return;
+            }
+
+            for (int i = 0; i < cachedRenderers.Length; i++)
+            {
+                Renderer r = cachedRenderers[i];
+                if (r != null && i < originalMaterials.Length && originalMaterials[i] != null)
+                {
+                    r.sharedMaterials = originalMaterials[i];
+                }
+            }
+
+            isMaterialSwapped = false;
         }
 
         private void ApplyBlock(Color color, Color emission)

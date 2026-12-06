@@ -131,16 +131,28 @@ namespace DarkPasture.Editor
 
         private static void BuildLighting()
         {
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.28f, 0.30f, 0.36f, 1f);
+            // Trilight moonlit night ambience gives low-poly facets clear sky/horizon/ground shading contrast
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.32f, 0.38f, 0.50f, 1f);
+            RenderSettings.ambientEquatorColor = new Color(0.22f, 0.28f, 0.30f, 1f);
+            RenderSettings.ambientGroundColor = new Color(0.11f, 0.13f, 0.11f, 1f);
+
+            // Subtle exponential night mist adds depth to the outer forest without obscuring combat
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.06f, 0.08f, 0.12f, 1f);
+            RenderSettings.fogDensity = 0.010f;
 
             var lightGo = new GameObject("Directional Light");
             Light dirLight = lightGo.AddComponent<Light>();
             dirLight.type = LightType.Directional;
-            dirLight.color = new Color(0.95f, 0.92f, 0.88f, 1f);
-            dirLight.intensity = 1.15f;
+            dirLight.color = new Color(0.86f, 0.91f, 1.0f, 1f);
+            dirLight.intensity = 1.25f;
             dirLight.shadows = LightShadows.Soft;
-            lightGo.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            dirLight.shadowStrength = 0.72f;
+            dirLight.shadowBias = 0.04f;
+            dirLight.shadowNormalBias = 0.35f;
+            lightGo.transform.rotation = Quaternion.Euler(52f, -38f, 0f);
         }
 
         private static void BuildArena(Material groundMat, Material wallMat, CharacterAssetBundle assets)
@@ -237,6 +249,18 @@ namespace DarkPasture.Editor
             {
                 CharacterAssetBuilder.AttachRangerVisual(player, assets);
             }
+
+            // Warm Ranger lantern point light creates a Diablo-like warm focal pool inside the moonlit pasture
+            var lanternGo = new GameObject("RangerLanternLight");
+            lanternGo.transform.SetParent(player.transform, false);
+            lanternGo.transform.localPosition = new Vector3(0f, 1.15f, 0.35f);
+            Light lantern = lanternGo.AddComponent<Light>();
+            lantern.type = LightType.Point;
+            lantern.color = new Color(1.0f, 0.80f, 0.48f, 1f);
+            lantern.range = 8.5f;
+            lantern.intensity = 2.0f;
+            lantern.shadows = LightShadows.None;
+
             return player;
         }
 

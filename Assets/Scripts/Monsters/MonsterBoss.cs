@@ -21,6 +21,7 @@ namespace DarkPasture
         public static event Action<MonsterBoss> OnBossSpawned;
         public static event Action<MonsterBoss> OnBossDamaged;
         public static event Action<MonsterBoss> OnBossDefeated;
+        public static event Action<MonsterBoss> OnBossChargeWindup;
 
         private static readonly Color WindupFlashColor = new Color(1.0f, 0.72f, 0.16f, 1f);
         private static readonly Color ChargeGlowColor = new Color(1.0f, 0.28f, 0.12f, 1f);
@@ -221,6 +222,7 @@ namespace DarkPasture
             toPlayer.y = 0f;
             lockedChargeDir = toPlayer.sqrMagnitude > 0.001f ? toPlayer.normalized : transform.forward;
             transform.rotation = Quaternion.LookRotation(lockedChargeDir, Vector3.up);
+            OnBossChargeWindup?.Invoke(this);
         }
 
         private void UpdateChargeWindup(float dt)

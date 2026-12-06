@@ -342,13 +342,21 @@ namespace DarkPasture
 
             if (hitFlashVfx != null)
             {
-                float fadeT = hasDeathClip ? Mathf.Clamp01((t - 0.70f) / 0.30f) : t;
-                Color ember = Color.Lerp(Color.white, defaultColor * 0.35f, Mathf.Clamp01(fadeT * 1.4f));
-                ember.a = Mathf.Clamp01(1f - fadeT);
-                Color emission = hasDeathClip
-                    ? Color.black
-                    : Color.Lerp(new Color(0.95f, 0.55f, 0.20f, 1f), Color.black, t);
-                hitFlashVfx.ApplyDissolveColor(ember, emission);
+                // Preserve crisp white hit flash for the first 0.12s of a killing blow so 1-shot kills still flash white
+                if (dissolveElapsed < 0.12f)
+                {
+                    hitFlashVfx.TriggerFlash(0.12f - dissolveElapsed);
+                }
+                else
+                {
+                    float fadeT = hasDeathClip ? Mathf.Clamp01((t - 0.70f) / 0.30f) : t;
+                    Color ember = Color.Lerp(Color.white, defaultColor * 0.35f, Mathf.Clamp01(fadeT * 1.4f));
+                    ember.a = Mathf.Clamp01(1f - fadeT);
+                    Color emission = hasDeathClip
+                        ? Color.black
+                        : Color.Lerp(new Color(0.95f, 0.55f, 0.20f, 1f), Color.black, t);
+                    hitFlashVfx.ApplyDissolveColor(ember, emission);
+                }
             }
 
             if (t >= 1f)

@@ -43,7 +43,7 @@ namespace DarkPasture
         /// <summary>Maximum health points of the Ranger.</summary>
         public const float PlayerMaxHp = 100f;
         /// <summary>Brief invulnerability window after taking monster contact damage (seconds).</summary>
-        public const float PlayerHitInvulnDuration = 0.85f;
+        public const float PlayerHitInvulnDuration = 1.05f;
 
         // --- Normal Attack ---
         /// <summary>Minimum interval between consecutive normal shots (seconds).</summary>
@@ -73,15 +73,17 @@ namespace DarkPasture
         /// <summary>Arrow count per Multishot level (levels 1 to 4: 5 / 7 / 9 / 11).</summary>
         public static readonly int[] MultishotArrowCounts = { 5, 7, 9, 11 };
         /// <summary>Total fan spread angle in degrees per Multishot level (30 to 45 deg).</summary>
-        public static readonly float[] MultishotSpreadAngles = { 30f, 35f, 40f, 45f };
+        public static readonly float[] MultishotSpreadAngles = { 52f, 60f, 68f, 76f };
         /// <summary>Monster pierce count per Multishot arrow by level.</summary>
         public static readonly int[] MultishotPierceCounts = { 2, 3, 3, 4 };
         /// <summary>Damage multiplier relative to NormalArrowDamage for each Multishot arrow.</summary>
         public const float MultishotDamageMultiplier = 0.85f;
         /// <summary>Flight speed of Multishot arrows (meters/second).</summary>
-        public const float MultishotArrowSpeed = 26f;
+        public const float MultishotArrowSpeed = 17.5f;
+        /// <summary>Maximum flight time of Multishot arrows (seconds).</summary>
+        public const float MultishotArrowLifetime = 1.9f;
         /// <summary>Cooldown duration between Multishot casts (seconds).</summary>
-        public const float MultishotCooldown = 2.4f;
+        public const float MultishotCooldown = 2.0f;
         /// <summary>Knockback impulse strength applied by each Multishot arrow.</summary>
         public const float MultishotKnockbackForce = 6.5f;
 
@@ -99,7 +101,7 @@ namespace DarkPasture
         /// <summary>Starting / maximum potion charges per run in Phase 1.</summary>
         public const int PotionMaxCharges = 3;
         /// <summary>HP restored when consuming one potion charge.</summary>
-        public const float PotionHealAmount = 45f;
+        public const float PotionHealAmount = 50f;
         /// <summary>Cooldown between potion uses (seconds).</summary>
         public const float PotionCooldown = 4.0f;
 
@@ -125,7 +127,7 @@ namespace DarkPasture
 
         // --- Monster Variants ---
         /// <summary>Duration of white material flash when any monster takes damage (seconds).</summary>
-        public const float MonsterHitFlashDuration = 0.13f;
+        public const float MonsterHitFlashDuration = 0.18f;
         /// <summary>Exponential decay rate of knockback velocity on monsters (1/second).</summary>
         public const float MonsterKnockbackDecay = 12f;
 
@@ -133,15 +135,15 @@ namespace DarkPasture
         /// <summary>Chaser max health points.</summary>
         public const float ChaserMaxHp = 45f;
         /// <summary>Chaser chase movement speed (meters/second).</summary>
-        public const float ChaserSpeed = 3.3f;
+        public const float ChaserSpeed = 2.9f;
         /// <summary>Chaser contact attack damage.</summary>
-        public const float ChaserDamage = 12f;
+        public const float ChaserDamage = 8f;
         /// <summary>Chaser knockback resistance (0 = full knockback, 1 = immune).</summary>
         public const float ChaserKnockbackResist = 0.15f;
         /// <summary>Chaser contact attack reach (meters).</summary>
         public const float ChaserAttackRange = 1.35f;
         /// <summary>Chaser cooldown between contact hits (seconds).</summary>
-        public const float ChaserAttackCooldown = 1.15f;
+        public const float ChaserAttackCooldown = 1.35f;
         /// <summary>Chaser XP granted on kill (Phase 3 stub).</summary>
         public const int ChaserXpReward = 15;
         /// <summary>Chaser gray-box uniform scale.</summary>
@@ -151,15 +153,15 @@ namespace DarkPasture
         /// <summary>Skitter max health points.</summary>
         public const float SkitterMaxHp = 22f;
         /// <summary>Skitter chase movement speed (meters/second).</summary>
-        public const float SkitterSpeed = 4.6f;
+        public const float SkitterSpeed = 4.1f;
         /// <summary>Skitter contact attack damage.</summary>
-        public const float SkitterDamage = 7f;
+        public const float SkitterDamage = 5f;
         /// <summary>Skitter knockback resistance.</summary>
         public const float SkitterKnockbackResist = 0.0f;
         /// <summary>Skitter contact attack reach (meters).</summary>
         public const float SkitterAttackRange = 1.15f;
         /// <summary>Skitter cooldown between contact hits (seconds).</summary>
-        public const float SkitterAttackCooldown = 0.95f;
+        public const float SkitterAttackCooldown = 1.15f;
         /// <summary>Skitter XP granted on kill (Phase 3 stub).</summary>
         public const int SkitterXpReward = 10;
         /// <summary>Skitter gray-box scale (low &amp; narrow).</summary>
@@ -167,11 +169,11 @@ namespace DarkPasture
 
         // Brute (slow, heavy)
         /// <summary>Brute max health points.</summary>
-        public const float BruteMaxHp = 135f;
+        public const float BruteMaxHp = 110f;
         /// <summary>Brute chase movement speed (meters/second).</summary>
-        public const float BruteSpeed = 2.3f;
+        public const float BruteSpeed = 2.2f;
         /// <summary>Brute contact attack damage.</summary>
-        public const float BruteDamage = 24f;
+        public const float BruteDamage = 16f;
         /// <summary>Brute knockback resistance.</summary>
         public const float BruteKnockbackResist = 0.70f;
         /// <summary>Brute contact attack reach (meters).</summary>
@@ -185,13 +187,13 @@ namespace DarkPasture
 
         // --- Monster Spawner ---
         /// <summary>Delay before spawning the very first wave (seconds).</summary>
-        public const float SpawnerInitialDelay = 3.0f;
+        public const float SpawnerInitialDelay = 4.0f;
         /// <summary>Starting interval between wave group spawns (seconds).</summary>
-        public const float SpawnerInitialInterval = 11.5f;
+        public const float SpawnerInitialInterval = 15.0f;
         /// <summary>Minimum interval floor as waves accelerate (seconds).</summary>
-        public const float SpawnerMinInterval = 2.4f;
+        public const float SpawnerMinInterval = 4.0f;
         /// <summary>Interval reduction per spawned wave (seconds).</summary>
-        public const float SpawnerIntervalDecayPerWave = 0.35f;
+        public const float SpawnerIntervalDecayPerWave = 0.55f;
         /// <summary>Minimum monsters spawned per edge group.</summary>
         public const int SpawnerMinGroupSize = 4;
         /// <summary>Maximum monsters spawned per edge group.</summary>
@@ -203,9 +205,9 @@ namespace DarkPasture
         /// <summary>Inward distance from the arena walls where groups spawn (meters).</summary>
         public const float SpawnerEdgeInset = 0.9f;
         /// <summary>Duration of the eased early-game onboarding curve before Tier 2 escalation (seconds).</summary>
-        public const float EarlyWaveDurationSeconds = 90f;
+        public const float EarlyWaveDurationSeconds = 120f;
         /// <summary>Elapsed time before Brute monsters can begin spawning (seconds).</summary>
-        public const float BruteUnlockSeconds = 60f;
+        public const float BruteUnlockSeconds = 85f;
         /// <summary>Minimum group size during the opening waves.</summary>
         public const int EarlyWaveMinGroupSize = 2;
         /// <summary>Maximum group size during the opening waves.</summary>
@@ -213,7 +215,7 @@ namespace DarkPasture
         /// <summary>Starting monster damage multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
         public const float EarlyWaveDamageMultiplier = 0.40f;
         /// <summary>Starting monster HP multiplier at run start (ramps to 1.0 by EarlyWaveDurationSeconds).</summary>
-        public const float EarlyWaveHpMultiplier = 0.70f;
+        public const float EarlyWaveHpMultiplier = 0.72f;
         /// <summary>Preferred minimum distance from the player when selecting an edge spawn anchor (meters).</summary>
         public const float MinSpawnDistanceFromPlayer = 18.0f;
         /// <summary>Spawn weight for Chaser monsters.</summary>
@@ -384,11 +386,11 @@ namespace DarkPasture
 
         // --- 5-10 Minute Run Loop & Wave Escalation ---
         /// <summary>Elapsed time (seconds) when Tier 2 wave escalation starts (1:30).</summary>
-        public const float Tier2StartSeconds = 90f;
+        public const float Tier2StartSeconds = 120f;
         /// <summary>Elapsed time (seconds) when the Mid-Run Elite Vanguard spawns (2:30).</summary>
         public const float MidBossTriggerSeconds = 150f;
-        /// <summary>Elapsed time (seconds) when Tier 3 wave escalation starts (3:15).</summary>
-        public const float Tier3StartSeconds = 195f;
+        /// <summary>Elapsed time (seconds) when Tier 3 wave escalation starts (3:30).</summary>
+        public const float Tier3StartSeconds = 210f;
         /// <summary>Elapsed time (seconds) when the Final Boss Thornback Bull spawns (5:15).</summary>
         public const float FinalBossTriggerSeconds = 315f;
         /// <summary>Interval between recurring Apex Bosses during Endless mode (seconds).</summary>

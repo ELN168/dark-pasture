@@ -19,6 +19,7 @@ namespace DarkPasture
 
         private static readonly Color NormalColor = new Color(1.0f, 0.99f, 0.92f, 1f);
         private static readonly Color CritColor = new Color(1.0f, 0.86f, 0.14f, 1f);
+        private static readonly Color HealColor = new Color(0.32f, 1.0f, 0.48f, 1f);
         private static readonly Color OutlineColor = new Color(0.03f, 0.03f, 0.06f, 1.0f);
 
         private static string[] normalLabels;
@@ -113,6 +114,43 @@ namespace DarkPasture
             Vector3 towardCamera = cachedCamera != null ? (-cachedCamera.transform.forward * 1.8f) : Vector3.zero;
             transform.position = worldPos + new Vector3(jitterX, 0.55f, jitterZ) + towardCamera;
             velocity = new Vector3(jitterX * 0.6f, BalanceConfig.FloatingTextRiseSpeed * (isCrit ? 1.15f : 1.0f), jitterZ * 0.6f);
+
+            ApplyVisualState(0f);
+            FaceCamera();
+        }
+
+        /// <summary>
+        /// Activates this pooled floating number as a vivid green healing popup (e.g. "+50 HP").
+        /// </summary>
+        public void ShowHeal(Vector3 worldPos, float healAmount, Action<DamageNumberVfx> releaseCallback)
+        {
+            int rounded = Mathf.Max(1, Mathf.RoundToInt(healAmount));
+            if (labelText != null)
+            {
+                labelText.text = "+" + rounded + " HP";
+                labelText.fontSize = 54;
+            }
+
+            baseColor = HealColor;
+            targetScale = 1.25f;
+            duration = Mathf.Max(0.85f, BalanceConfig.FloatingTextDuration * 1.15f);
+            elapsed = 0f;
+            onComplete = releaseCallback;
+            isActive = true;
+
+            if (cachedCamera == null)
+            {
+                cachedCamera = Camera.main;
+            }
+
+            if (worldCanvas != null && cachedCamera != null)
+            {
+                worldCanvas.worldCamera = cachedCamera;
+            }
+
+            Vector3 towardCamera = cachedCamera != null ? (-cachedCamera.transform.forward * 1.8f) : Vector3.zero;
+            transform.position = worldPos + new Vector3(0f, 0.65f, 0f) + towardCamera;
+            velocity = new Vector3(0f, BalanceConfig.FloatingTextRiseSpeed * 1.1f, 0f);
 
             ApplyVisualState(0f);
             FaceCamera();

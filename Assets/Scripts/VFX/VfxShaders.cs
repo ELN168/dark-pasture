@@ -11,6 +11,8 @@ namespace DarkPasture
     {
         private static Material sharedTrailMaterial;
         private static Material sharedParticleMaterial;
+        private static Material sharedHitFlashMaterial;
+        private static Material sharedMultishotBoltMaterial;
         private static Texture2D sharedSoftCircleTexture;
 
         public static Texture2D GetSoftCircleTexture()
@@ -174,6 +176,67 @@ namespace DarkPasture
             }
 
             return mat;
+        }
+
+        public static Material GetHitFlashMaterial()
+        {
+            if (sharedHitFlashMaterial != null)
+            {
+                return sharedHitFlashMaterial;
+            }
+
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/HitFlash_White");
+            if (keeper != null)
+            {
+                sharedHitFlashMaterial = keeper;
+                return sharedHitFlashMaterial;
+            }
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
+            if (shader == null)
+            {
+                return null;
+            }
+
+            var mat = new Material(shader) { name = "VFX_HitFlashWhite" };
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            sharedHitFlashMaterial = mat;
+            return sharedHitFlashMaterial;
+        }
+
+        public static Material GetMultishotBoltMaterial()
+        {
+            if (sharedMultishotBoltMaterial != null)
+            {
+                return sharedMultishotBoltMaterial;
+            }
+
+            Material keeper = Resources.Load<Material>("RuntimeMaterials/Multishot_Cyan");
+            if (keeper != null)
+            {
+                sharedMultishotBoltMaterial = keeper;
+                return sharedMultishotBoltMaterial;
+            }
+
+            Shader shader = Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color")
+                ?? Shader.Find("Sprites/Default")
+                ?? Shader.Find("Standard");
+            if (shader == null)
+            {
+                return null;
+            }
+
+            Color cyan = new Color(0.55f, 0.96f, 1.0f, 1f);
+            var mat = new Material(shader) { name = "VFX_MultishotCyan" };
+            mat.color = cyan;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", cyan);
+            sharedMultishotBoltMaterial = mat;
+            return sharedMultishotBoltMaterial;
         }
 
         private static Shader FindParticleOrUnlitShader()

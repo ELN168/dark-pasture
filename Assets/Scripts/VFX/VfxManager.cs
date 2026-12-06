@@ -107,6 +107,43 @@ namespace DarkPasture
         }
 
         /// <summary>
+        /// Spawns a vivid green healing popup and upward emerald spark burst on potion use.
+        /// </summary>
+        public DamageNumberVfx SpawnHealNumber(Vector3 worldPos, float healAmount)
+        {
+            InitializePoolsIfNeeded();
+
+            DamageNumberVfx item = AcquireDamageNumber();
+            if (item != null)
+            {
+                item.gameObject.SetActive(true);
+                item.ShowHeal(worldPos, healAmount, ReleaseDamageNumber);
+            }
+
+            if (hitSparkSystem != null)
+            {
+                var emitParams = new ParticleSystem.EmitParams
+                {
+                    position = worldPos,
+                    startColor = new Color(0.32f, 1.0f, 0.48f, 1f),
+                    startSize = 0.34f,
+                    startLifetime = 0.38f,
+                    applyShapeToPosition = false
+                };
+
+                for (int i = 0; i < 12; i++)
+                {
+                    float angle = (i / 12f) * Mathf.PI * 2f;
+                    Vector3 vel = new Vector3(Mathf.Cos(angle) * 1.8f, UnityEngine.Random.Range(2.4f, 4.4f), Mathf.Sin(angle) * 1.8f);
+                    emitParams.velocity = vel;
+                    hitSparkSystem.Emit(emitParams, 1);
+                }
+            }
+
+            return item;
+        }
+
+        /// <summary>
         /// Spawns a pooled death particle burst at worldPos tinted to the slain monster's color.
         /// </summary>
         public DeathBurstVfx SpawnDeathBurst(Vector3 worldPos, Color tintColor, bool isBoss)

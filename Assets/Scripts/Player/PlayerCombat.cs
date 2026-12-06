@@ -49,8 +49,10 @@ namespace DarkPasture
         private float normalCooldownRemaining;
         private float dodgeCooldownRemaining;
         private float potionCooldownRemaining;
+        private float bowDrawAudioCooldown;
         private int currentPotionCharges;
         private bool touchAttackHeld;
+        private bool wasFireHeldLastFrame;
         private bool wasPlayingLastFrame;
         private Material arrowSharedMaterial;
 
@@ -97,6 +99,7 @@ namespace DarkPasture
             if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameManager.GameState.Playing)
             {
                 wasPlayingLastFrame = false;
+                wasFireHeldLastFrame = false;
                 return;
             }
 
@@ -107,6 +110,7 @@ namespace DarkPasture
             if (normalCooldownRemaining > 0f) normalCooldownRemaining = Mathf.Max(0f, normalCooldownRemaining - dt);
             if (dodgeCooldownRemaining > 0f) dodgeCooldownRemaining = Mathf.Max(0f, dodgeCooldownRemaining - dt);
             if (potionCooldownRemaining > 0f) potionCooldownRemaining = Mathf.Max(0f, potionCooldownRemaining - dt);
+            if (bowDrawAudioCooldown > 0f) bowDrawAudioCooldown = Mathf.Max(0f, bowDrawAudioCooldown - dt);
 
             if (!justEnteredPlaying)
             {
@@ -115,12 +119,21 @@ namespace DarkPasture
 
             bool desktopFireHeld = Input.GetKey(KeyCode.J)
                 || (Input.GetMouseButton(0) && !IsPointerOverUi());
+            bool fireHeld = touchAttackHeld || desktopFireHeld;
 
-            if (touchAttackHeld || desktopFireHeld)
+            if (fireHeld)
             {
+                if (!wasFireHeldLastFrame && bowDrawAudioCooldown <= 0f)
+                {
+                    AudioManager.PlayBowDraw(0.50f);
+                    bowDrawAudioCooldown = 0.75f;
+                }
+
                 bool useMouseAim = desktopFireHeld && Input.GetMouseButton(0) && !touchAttackHeld;
                 TryFireNormalArrow(useMouseAim);
             }
+
+            wasFireHeldLastFrame = fireHeld;
         }
 
         /// <summary>
@@ -149,7 +162,12 @@ namespace DarkPasture
                 return false;
             }
 
+            // Audio Hook 2: single bow draw + clean stereo pair whoosh (avoids 5-11x overlapping whoosh spam)
+            AudioManager.PlayBowDraw(0.60f);
+            bowDrawAudioCooldown = 0.75f;
             AudioManager.PlayBowShoot(0.88f);
+            AudioManager.PlayArrowWhoosh(0.52f, -0.35f);
+            AudioManager.PlayArrowWhoosh(0.52f, 0.35f);
             OnMultishot?.Invoke();
 
             if (playerController != null)
@@ -222,14 +240,21 @@ namespace DarkPasture
 
             currentPotionCharges--;
             potionCooldownRemaining = potionCooldown;
+            playerHealth.GrantInvulnerability(0.55f);
             AudioManager.PlayPotionDrink();
+            if (VfxManager.Instance != null)
+            {
+                VfxManager.Instance.SpawnHealNumber(transform.position + Vector3.up * 1.4f, potionHealAmount);
+            }
             OnPotionUsed?.Invoke();
             return true;
         }
 
         private void HandleDesktopTestInput()
         {
-            if (Input.GetKeyDown(KeyCode.Space) || (Input.GetMouseButtonDown(1) && !IsPointerOverUi()))
+            // Check both GetKeyDown and GetKey (cooldown-gated) so fast key taps are never dropped at low WebGL FPS
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKey(KeyCode.Space)
+                || (Input.GetMouseButtonDown(1) && !IsPointerOverUi()))
             {
                 TriggerMultishot(true);
             }
@@ -239,7 +264,9 @@ namespace DarkPasture
                 TriggerDodge();
             }
 
-            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.E))
+            if (Input.GetKeyDown(KeyCode.Q) || Input.GetKey(KeyCode.Q)
+                || Input.GetKeyDown(KeyCode.E) || Input.GetKey(KeyCode.E)
+                || Input.GetKeyDown(KeyCode.Alpha1) || Input.GetKey(KeyCode.Alpha1))
             {
                 TriggerPotion();
             }
@@ -277,7 +304,16 @@ namespace DarkPasture
                 poolManager,
                 effectiveCrit);
 
+            // Audio Hook 2: subtle bow draw on draw cadence + directional arrow whoosh on release
+            if (bowDrawAudioCooldown <= 0f)
+            {
+                AudioManager.PlayBowDraw(0.42f);
+                bowDrawAudioCooldown = 0.85f;
+            }
+
             AudioManager.PlayBowShoot();
+            float stereoPan = ComputeAimStereoPan(aimDir);
+            AudioManager.PlayArrowWhoosh(0.46f, stereoPan);
             OnNormalShot?.Invoke();
 
             if (playerController != null)
@@ -436,6 +472,24 @@ namespace DarkPasture
 
             direction = delta.normalized;
             return true;
+        }
+
+        private static float ComputeAimStereoPan(Vector3 aimDir)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                return 0f;
+            }
+
+            Vector3 camRight = cam.transform.right;
+            camRight.y = 0f;
+            if (camRight.sqrMagnitude < 0.0001f)
+            {
+                return 0f;
+            }
+
+            return Mathf.Clamp(Vector3.Dot(aimDir, camRight.normalized) * 0.45f, -0.5f, 0.5f);
         }
 
         private bool CanAct()

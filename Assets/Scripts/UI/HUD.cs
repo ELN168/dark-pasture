@@ -55,6 +55,7 @@ namespace DarkPasture
         private GameManager subscribedGameManager;
         private LootManager subscribedLootManager;
         private AudioManager subscribedAudioManager;
+        private InventoryUI inventoryUi;
         private int lastShownSeconds = -1;
         private int lastPotionCharges = -1;
 
@@ -84,6 +85,11 @@ namespace DarkPasture
                 playerHealth.OnHealthChanged += HandleHealthChanged;
             }
 
+            if (playerCombat != null)
+            {
+                playerCombat.OnPotionUsed += HandlePotionUsed;
+            }
+
             if (playerStats != null)
             {
                 playerStats.OnXpChanged += HandleXpChanged;
@@ -99,9 +105,10 @@ namespace DarkPasture
         {
             BuildPhase3HudExtensions();
 
-            if (GetComponent<InventoryUI>() == null)
+            inventoryUi = GetComponent<InventoryUI>();
+            if (inventoryUi == null)
             {
-                gameObject.AddComponent<InventoryUI>();
+                inventoryUi = gameObject.AddComponent<InventoryUI>();
             }
 
             subscribedGameManager = GameManager.Instance;
@@ -151,6 +158,11 @@ namespace DarkPasture
             if (playerHealth != null)
             {
                 playerHealth.OnHealthChanged -= HandleHealthChanged;
+            }
+
+            if (playerCombat != null)
+            {
+                playerCombat.OnPotionUsed -= HandlePotionUsed;
             }
 
             if (playerStats != null)
@@ -208,6 +220,15 @@ namespace DarkPasture
             {
                 hpText.text = $"HP {Mathf.CeilToInt(current)}/{Mathf.CeilToInt(max)}";
             }
+        }
+
+        private void HandlePotionUsed()
+        {
+            RefreshPotions();
+            int remaining = playerCombat != null ? playerCombat.PotionCharges : 0;
+            int max = playerCombat != null ? playerCombat.MaxPotionCharges : BalanceConfig.PotionMaxCharges;
+            ShowBanner($"POTION USED! +{Mathf.RoundToInt(BalanceConfig.PotionHealAmount)} HP  ({remaining}/{max})",
+                new Color(0.35f, 0.96f, 0.50f, 1f));
         }
 
         private void HandleXpChanged(int currentXp, int xpToNext)
@@ -408,6 +429,11 @@ namespace DarkPasture
             {
                 victoryPanel.SetActive(isVictory);
                 if (isVictory) victoryPanel.transform.SetAsLastSibling();
+            }
+
+            if (inventoryUi != null)
+            {
+                inventoryUi.SyncOverlayOrder(state);
             }
 
             GameManager gm = GameManager.Instance;
